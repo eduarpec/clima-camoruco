@@ -1364,12 +1364,13 @@
       setInterval(() => { if (state.radarPlaying && el('sheet-dialog').open && SHEETS[state.activeSheetIdx]?.id === 'radar') { state.radarFrame = (state.radarFrame + 1) % 12; const r = el('pop-rad-rng'); if (r) r.value = state.radarFrame; } }, 700);
 
       // ==================== MATEO · CLIMA BOT (IA GEMINI + GOOGLE SEARCH + CONTEXTO JSON VIVO) ====================
+      const DEFAULT_MATEO_PROXY = 'https://mateo-clima-proxy.pecchio.workers.dev';
       const mateoCfg = (() => {
         try { return JSON.parse(localStorage.getItem('camoruco_mateo_cfg_v1') || '{}'); } catch { return {}; }
       })();
       const mateoState = {
         apiKey: mateoCfg.apiKey || '',
-        proxyUrl: mateoCfg.proxyUrl || '',
+        proxyUrl: mateoCfg.proxyUrl || DEFAULT_MATEO_PROXY,
         webSearch: mateoCfg.webSearch ?? true,
         history: [],
         busy: false
@@ -1394,7 +1395,7 @@
         if (el('ms-scales')) el('ms-scales').textContent = `${sp.scaleG}·${sp.scaleS}·${sp.scaleR}`;
         if (el('mateo-mode-badge')) {
           const hasRemote = Boolean(mateoState.apiKey || mateoState.proxyUrl);
-          el('mateo-mode-badge').textContent = hasRemote ? (mateoState.webSearch ? 'Gemini 3.5 + Web' : 'Gemini 3.5') : 'Modo Local Vivo';
+          el('mateo-mode-badge').textContent = hasRemote ? (mateoState.webSearch ? 'Gemini 3.5 · Auto' : 'Gemini 3.5') : 'Modo Local Vivo';
         }
       }
 
@@ -1632,18 +1633,16 @@ REGLAS ESTRICTAS:
       el('mateo-cfg-btn').addEventListener('click', () => el('mateo-cfg-panel').classList.toggle('hidden'));
       el('mateo-key-save').addEventListener('click', () => {
         mateoState.apiKey = el('mateo-key-input').value.trim();
-        mateoState.proxyUrl = el('mateo-proxy-input').value.trim();
+        mateoState.proxyUrl = el('mateo-proxy-input').value.trim() || (mateoState.apiKey ? '' : DEFAULT_MATEO_PROXY);
         mateoState.webSearch = el('mateo-web-toggle').checked;
         saveMateoCfg();
         updateMateoSpaceStrip();
         el('mateo-cfg-panel').classList.add('hidden');
-        appendMateoMsg('bot', fmtBotMd(mateoState.apiKey || mateoState.proxyUrl
-          ? '✅ **¡Conectado a Gemini 3.5 Flash Lite!** Ya puedo analizar tus datos en vivo y consultar la web cuando lo necesites.'
-          : 'ℹ️ Clave vacía: sigo activo en **Modo Local Vivo** con todos los sensores de Camoruco.'));
+        appendMateoMsg('bot', fmtBotMd('✅ **¡Mateo conectado automáticamente con Gemini 3.5!**'));
       });
       el('mateo-key-del').addEventListener('click', () => {
-        mateoState.apiKey = ''; mateoState.proxyUrl = '';
-        el('mateo-key-input').value = ''; el('mateo-proxy-input').value = '';
+        mateoState.apiKey = ''; mateoState.proxyUrl = DEFAULT_MATEO_PROXY;
+        el('mateo-key-input').value = ''; el('mateo-proxy-input').value = DEFAULT_MATEO_PROXY;
         saveMateoCfg(); updateMateoSpaceStrip();
       });
       el('mateo-clear-btn').addEventListener('click', () => {
