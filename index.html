@@ -1,0 +1,1086 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Clima Camoruco · Boconoíto, Portuguesa</title>
+  <meta name="theme-color" content="#040711" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Clima Camoruco" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    * { box-sizing: border-box; }
+    :root {
+      --bg-base: #040711;
+      --grad-a: rgba(56, 189, 248, 0.28);
+      --grad-b: rgba(129, 140, 248, 0.22);
+      --glass: rgba(13, 19, 36, 0.78);
+      --glass-strong: rgba(20, 29, 52, 0.92);
+      --glass-border: rgba(255, 255, 255, 0.12);
+      --fg: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-fg: #031522;
+    }
+
+    body[data-theme="eclipse"] { --bg-base: #070814; --accent: #818cf8; --accent-fg: #08091a; }
+    body[data-theme="emerald"] { --bg-base: #03100b; --accent: #34d399; --accent-fg: #022014; }
+    body[data-theme="terracotta"] { --bg-base: #130b08; --accent: #fb923c; --accent-fg: #240f04; }
+    body[data-theme="oled"] { --bg-base: #000000; --glass: rgba(11, 13, 20, 0.9); --glass-strong: rgba(18, 22, 32, 0.96); --accent: #38bdf8; }
+    body[data-theme="apple_light"] {
+      --bg-base: #eef2f9; --glass: rgba(255, 255, 255, 0.84); --glass-strong: rgba(255, 255, 255, 0.96);
+      --glass-border: rgba(15, 23, 42, 0.12); --fg: #0f172a; --muted: #475569; --accent: #0071e3; --accent-fg: #ffffff;
+    }
+
+    body {
+      margin: 0; padding: 0; min-height: 100dvh;
+      background-color: var(--bg-base);
+      background-image:
+        radial-gradient(95% 75% at 15% 8%, var(--grad-a), transparent 62%),
+        radial-gradient(85% 70% at 88% 88%, var(--grad-b), transparent 60%);
+      color: var(--fg);
+      -webkit-tap-highlight-color: transparent;
+      transition: background-color 0.45s ease, color 0.3s ease;
+      overflow-x: hidden;
+    }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+
+    #breezy-sky-canvas {
+      position: fixed; inset: 0; width: 100%; height: 100%;
+      pointer-events: none; z-index: 0; opacity: 0.62; transition: opacity 0.4s ease;
+    }
+    .app-shell { position: relative; z-index: 1; }
+
+    .glass {
+      background: var(--glass);
+      backdrop-filter: blur(18px) saturate(1.22);
+      border: 1px solid var(--glass-border);
+      border-radius: 24px;
+      box-shadow: 0 16px 38px -20px rgba(0, 0, 0, 0.65);
+    }
+    .glass-sub {
+      background: var(--glass-strong);
+      border: 1px solid var(--glass-border);
+      border-radius: 18px;
+    }
+    .txt-muted { color: var(--muted); }
+    .txt-accent { color: var(--accent); }
+
+    /* Barra superior de historias (Centro de Control) */
+    .story-bar-track {
+      height: 4px; border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.16);
+      overflow: hidden; cursor: pointer;
+      transition: transform 0.16s ease;
+    }
+    .story-bar-track:hover { transform: scaleY(1.65); }
+    .story-bar-fill {
+      height: 100%; width: 0%; border-radius: 9999px;
+      background: var(--accent);
+      transition: width 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .story-bar-track[data-state="done"] .story-bar-fill { width: 100%; opacity: 0.55; }
+    .story-bar-track[data-state="active"] .story-bar-fill { width: 100%; box-shadow: 0 0 10px var(--accent); }
+
+    /* Botones 3D estilo App dentro del panel (squircle grande + nombre abajo + 2 datos 3D a la derecha) */
+    .hub-btn {
+      position: relative; overflow: hidden;
+      background: linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.01)), var(--glass);
+      border: 1.5px solid rgba(255,255,255,0.16);
+      border-radius: 22px;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.2), 0 4px 0 rgba(0,0,0,0.48), 0 10px 22px -8px rgba(0,0,0,0.65);
+      cursor: pointer; text-align: left;
+      transition: transform 0.18s cubic-bezier(0.22, 1.35, 0.36, 1), border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+    .hub-btn:hover {
+      border-color: var(--accent);
+      transform: translateY(-2px);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.28), 0 6px 0 rgba(0,0,0,0.5), 0 14px 26px -10px var(--accent);
+    }
+    .hub-btn:active {
+      transform: translateY(2px) scale(0.975);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.14), 0 1px 0 rgba(0,0,0,0.5);
+    }
+    .app-squircle {
+      width: 44px; height: 44px; border-radius: 14px;
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: inset 0 1.5px 0 rgba(255,255,255,0.42), inset 0 -2px 4px rgba(0,0,0,0.28), 0 6px 14px -4px rgba(0,0,0,0.68);
+    }
+    .data-badge-3d {
+      border-radius: 14px;
+      border: 1.5px solid rgba(255,255,255,0.26);
+      background: linear-gradient(180deg, rgba(255,255,255,0.09), rgba(0,0,0,0.18));
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.22), 0 3px 0 rgba(0,0,0,0.46), 0 6px 12px -4px rgba(0,0,0,0.45);
+    }
+
+    .btn-pill {
+      background: var(--glass-strong);
+      border: 1px solid var(--glass-border);
+      border-radius: 9999px;
+      color: var(--fg); cursor: pointer;
+      transition: transform 0.18s ease, border-color 0.18s ease, background-color 0.18s ease, color 0.18s ease;
+    }
+    .btn-pill:hover { border-color: var(--accent); }
+    .btn-pill:active { transform: scale(0.94); }
+    .btn-pill[aria-pressed="true"], .btn-pill[aria-selected="true"] {
+      background: var(--accent); color: var(--accent-fg); border-color: var(--accent); font-weight: 800;
+    }
+
+    .ew-switch {
+      position: relative; width: 46px; height: 26px; border-radius: 9999px;
+      background: rgba(255,255,255,0.1); border: 1.5px solid var(--muted);
+      cursor: pointer; transition: background-color 0.2s ease, border-color 0.2s ease; flex-shrink: 0;
+    }
+    .ew-switch::after {
+      content: ''; position: absolute; top: 3px; left: 3.5px; width: 17px; height: 17px;
+      border-radius: 9999px; background: var(--muted);
+      transition: transform 0.2s cubic-bezier(0.22, 1.35, 0.36, 1), background-color 0.2s ease;
+    }
+    .ew-switch[aria-checked="true"] { background: var(--accent); border-color: var(--accent); }
+    .ew-switch[aria-checked="true"]::after { transform: translateX(19px); background: var(--accent-fg); }
+
+    @keyframes float3D { 0%, 100% { transform: translateY(0px); } 50% { transform: translateY(-5px); } }
+    @keyframes pulseAura { 0%, 100% { transform: scale(0.96); opacity: 0.45; } 50% { transform: scale(1.12); opacity: 0.85; } }
+    @keyframes popIn { from { opacity: 0; transform: translateY(14px) scale(0.97); } to { opacity: 1; transform: translateY(0) scale(1); } }
+    .anim-float { animation: float3D 4.2s ease-in-out infinite; }
+    .anim-aura { animation: pulseAura 2.6s ease-in-out infinite; }
+
+    /* Ventana rectangular a PANTALLA COMPLETA centrada con información grande y scroll interno */
+    dialog.sheet-popup {
+      position: fixed;
+      inset: 0;
+      margin: auto;
+      background: var(--bg-base);
+      background-image:
+        radial-gradient(90% 60% at 15% 0%, var(--grad-a), transparent 65%),
+        radial-gradient(80% 60% at 90% 100%, var(--grad-b), transparent 65%);
+      color: var(--fg);
+      border: 1.5px solid var(--glass-border);
+      border-radius: 22px;
+      width: min(98vw, 960px);
+      height: 96dvh;
+      max-height: 96dvh;
+      padding: 0;
+      overflow: hidden;
+      box-shadow: 0 28px 80px -12px rgba(0, 0, 0, 0.92);
+    }
+    dialog.sheet-popup[open] { display: flex; flex-direction: column; animation: popIn 0.22s cubic-bezier(0.22, 1.2, 0.36, 1); }
+    #sheet-body {
+      min-height: 0;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(148, 163, 184, 0.38) transparent;
+      font-size: 0.95rem;
+      line-height: 1.45;
+    }
+    #sheet-body strong { font-size: 1.05em; }
+    dialog::backdrop { background: rgba(0, 0, 0, 0.84); backdrop-filter: blur(12px); }
+
+    .dmy-wrap { position: relative; display: inline-flex; align-items: center; }
+    .dmy-native { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
+    body.reduce-motion * { animation: none !important; transition-duration: 0.01ms !important; }
+  </style>
+</head>
+<body class="antialiased" data-theme="auto">
+  <!-- CIELO VIVO BREEZY (ui-weather-view + PARALLAX) -->
+  <canvas id="breezy-sky-canvas" aria-hidden="true"></canvas>
+
+  <!-- ==================== PÁGINA PRINCIPAL: BOTONES ARRIBA + RESUMEN ABAJO (SIN SCROLL) ==================== -->
+  <div class="app-shell max-w-5xl mx-auto min-h-[100dvh] flex flex-col justify-center px-3 sm:px-5 py-2.5 space-y-2.5">
+
+    <!-- 1. TODOS LOS BOTONES 3D DEL SISTEMA ARRIBA -->
+    <main aria-label="Centro de botones interactivos">
+      <div id="hub-grid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2 sm:gap-2.5"></div>
+    </main>
+
+    <!-- 2. RECUADRO DE RESUMEN EN LA PARTE DE ABAJO CON BOTONES AL LADO DERECHO -->
+    <section id="summary-hero-box" role="button" tabindex="0" class="glass p-3 sm:p-4 cursor-pointer transition-transform active:scale-[0.99] hover:border-[var(--accent)]" aria-label="Resumen principal de Camoruco">
+      <div class="flex items-center justify-between gap-2.5">
+        <!-- Izquierda: Ubicación + Icono 3D + Temp + Detalles -->
+        <div class="min-w-0 flex-1 space-y-2">
+          <button id="btn-city" type="button" class="inline-flex items-center gap-1.5 text-left max-w-full cursor-pointer hover:opacity-85">
+            <span id="status-dot" class="w-2 h-2 rounded-full bg-amber-400 shrink-0"></span>
+            <span id="hdr-city" class="text-xs sm:text-sm font-extrabold truncate leading-none">Camoruco · Boconoíto ▾</span>
+            <span class="text-[10px] sm:text-[11px] txt-muted tabular-nums shrink-0"><span id="hdr-date">--/--/----</span> · <span id="hdr-clock">--:-- --</span></span>
+          </button>
+
+          <div class="flex items-center gap-2.5">
+            <div id="hero-art" class="w-14 h-14 sm:w-16 sm:h-16 shrink-0 flex items-center justify-center anim-float"></div>
+            <div class="min-w-0">
+              <div class="flex items-baseline gap-2">
+                <span id="hero-temp" class="text-4xl sm:text-5xl font-black tracking-tighter leading-none tabular-nums">--°</span>
+                <span id="hero-cond" class="text-sm sm:text-base font-extrabold truncate">Cargando…</span>
+              </div>
+              <div class="text-[11px] sm:text-xs txt-muted mt-0.5 tabular-nums truncate">
+                Sens. <strong id="hero-feels" class="text-[var(--fg)]">--°</strong> ·
+                Bulbo <strong id="hero-wb" class="text-amber-400">--°</strong> ·
+                <strong id="hero-hl" class="text-[var(--fg)]">↑--° ↓--°</strong>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-1 text-[10px] sm:text-[11px] font-bold">
+            <span id="hero-src" class="glass-sub px-2 py-0.5 txt-accent">WeatherNext 3</span>
+            <span id="hero-bio-tag" class="glass-sub px-2 py-0.5">🔥 Fruto · ↑</span>
+            <span id="hero-rain-tag" class="glass-sub px-2 py-0.5">🌧️ 0.0 mm</span>
+            <span id="hero-alert-tag" class="glass-sub px-2 py-0.5 text-emerald-400">✓ Estable</span>
+          </div>
+        </div>
+
+        <!-- Lado derecho del rectángulo: los 4 botones de control rápido (2×2) -->
+        <div class="grid grid-cols-2 gap-1.5 shrink-0 pl-2 border-l border-white/10">
+          <button id="btn-unit" type="button" class="btn-pill w-10 h-10 flex items-center justify-center text-xs font-extrabold tabular-nums" title="Cambiar °C / °F">°C</button>
+          <button id="btn-fx" type="button" class="btn-pill w-10 h-10 flex items-center justify-center text-xs font-bold" aria-pressed="true" title="Sonido y animaciones">✨</button>
+          <button id="btn-refresh" type="button" class="btn-pill w-10 h-10 flex items-center justify-center text-sm font-bold" title="Sincronizar en vivo">↻</button>
+          <button id="btn-dev" type="button" class="btn-pill w-10 h-10 flex items-center justify-center text-sm font-extrabold" title="Ajustes y Opciones de Desarrollador Breezy">⚙️</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ==================== VENTANA RECTANGULAR A PANTALLA COMPLETA ==================== -->
+  <dialog id="sheet-dialog" closedby="any" class="sheet-popup">
+    <div class="flex items-center justify-between gap-2 px-4 sm:px-6 py-4 border-b border-white/12 shrink-0">
+      <div class="flex items-center gap-3 min-w-0">
+        <span id="sheet-ico" class="text-3xl shrink-0">🧭</span>
+        <div class="min-w-0">
+          <h2 id="sheet-title" class="text-base sm:text-xl font-black truncate leading-tight">Hoja</h2>
+          <p id="sheet-sub" class="text-xs txt-muted truncate tabular-nums">Camoruco · Boconoíto</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button id="sheet-prev" type="button" class="btn-pill w-9 h-9 flex items-center justify-center text-sm font-bold" title="Hoja anterior">◀</button>
+        <button id="sheet-next" type="button" class="btn-pill w-9 h-9 flex items-center justify-center text-sm font-bold" title="Siguiente hoja">▶</button>
+        <button id="sheet-close" type="button" class="btn-pill w-9 h-9 flex items-center justify-center text-sm font-extrabold" aria-label="Cerrar">✕</button>
+      </div>
+    </div>
+    <div id="sheet-body" class="p-4 sm:p-6 overflow-y-auto space-y-4 flex-1"></div>
+  </dialog>
+
+  <script>
+    (() => {
+      const STATIONS = {
+        camoruco: { name: 'Camoruco · Boconoíto', sub: 'Portuguesa, Venezuela', lat: 8.809713, lon: -69.920885, baseTemp: 28.4, rainBias: 0.95, windBase: 11.5 },
+        guanare:  { name: 'Guanare', sub: 'Portuguesa, Venezuela', lat: 9.0418, lon: -69.7421, baseTemp: 28.0, rainBias: 0.9, windBase: 12.0 },
+        acarigua: { name: 'Acarigua', sub: 'Portuguesa, Venezuela', lat: 9.5545, lon: -69.1956, baseTemp: 28.6, rainBias: 0.8, windBase: 14.0 },
+        biscucuy: { name: 'Biscucuy', sub: 'Portuguesa, Venezuela', lat: 9.3578, lon: -69.9789, baseTemp: 23.2, rainBias: 1.15, windBase: 9.5 },
+        barinas:  { name: 'Barinas', sub: 'Barinas, Venezuela', lat: 8.6226, lon: -70.2075, baseTemp: 28.8, rainBias: 0.95, windBase: 11.0 },
+        caracas:  { name: 'Caracas', sub: 'Distrito Capital, Venezuela', lat: 10.4806, lon: -66.9036, baseTemp: 23.5, rainBias: 0.7, windBase: 12.5 }
+      };
+
+      const SHEETS = [
+        { id: 'wind',      ico: '🧭', name: 'Viento',       col: '#38bdf8' },
+        { id: 'humidity',  ico: '💧', name: 'Humedad',      col: '#60a5fa' },
+        { id: 'uv',        ico: '☀️', name: 'UV y Calor',   col: '#f59e0b' },
+        { id: 'aqi',       ico: '😷', name: 'Aire y Polen', col: '#34d399' },
+        { id: 'pressure',  ico: '↕️', name: 'Presión/Vis.', col: '#a78bfa' },
+        { id: 'heatmap',   ico: '🔥', name: 'Calor 24h',    col: '#fb7185' },
+        { id: 'trend',     ico: '📈', name: 'Tendencia 15D',col: '#818cf8' },
+        { id: 'radar',     ico: '📡', name: 'Radar Vivo',   col: '#22d3ee' },
+        { id: 'moon',      ico: '🌙', name: 'Luna',         col: '#c084fc' },
+        { id: 'bio',       ico: '🌱', name: 'Bio 3R',       col: '#4ade80' },
+        { id: 'history',   ico: '📊', name: 'Historial',    col: '#fb923c' },
+        { id: 'recap',     ico: '🎁', name: 'Resumen',      col: '#f472b6' }
+      ];
+
+      const ALERTS_DEF = [
+        { k:'wx', ico:'⚠️', t:'Avisos meteorológicos', d:'Revisión cada 30 min', def:true },
+        { k:'rain_now', ico:'🌧️', t:'Lluvia inminente', d:'Minutos antes de llover', def:true },
+        { k:'rain_soon', ico:'☂️', t:'Alerta de lluvia', d:'Lluvia próximas horas', def:false },
+        { k:'wind', ico:'💨', t:'Viento y tormentas', d:'Rachas fuertes', def:true },
+        { k:'morning', ico:'☀️', t:'Resumen matinal', d:'Tu día a las 7:00 AM', def:true },
+        { k:'uv', ico:'🔆', t:'Alerta UV', d:'UV por encima de 7', def:true },
+        { k:'wetbulb', ico:'🌡️', t:'Bulbo húmedo peligroso', d:'Calor + humedad críticos', def:true },
+        { k:'aqi', ico:'😷', t:'Calidad del aire', d:'AQI por encima umbral', def:false },
+        { k:'pollen', ico:'🌼', t:'Alerta de polen', d:'Polen elevado en campo', def:false },
+        { k:'antihist', ico:'💊', t:'Antihistamínico', d:'Recordatorio 8:00 AM', def:false },
+        { k:'press', ico:'📉', t:'Caída de presión', d:'Cambio rápido de clima', def:false }
+      ];
+
+      const saved = (() => { try { return JSON.parse(localStorage.getItem('camoruco_hub_v4') || '{}'); } catch { return {}; } })();
+      const state = {
+        activeSheetIdx: -1,
+        location: saved.location || { ...STATIONS.camoruco },
+        source: saved.source || 'wn3',
+        theme: saved.theme || 'auto',
+        skyOverride: 'auto',
+        fxOn: saved.fxOn ?? true,
+        animSky: saved.animSky ?? true,
+        parallax: saved.parallax ?? true,
+        thresholds: saved.thresholds ?? true,
+        refreshMin: saved.refreshMin ?? 30,
+        units: saved.units || { temp: 'c', wind: 'kmh', press: 'hpa', vis: 'km' },
+        alerts: saved.alerts || Object.fromEntries(ALERTS_DEF.map((a) => [a.k, a.def])),
+        heatMode: 'temp',
+        trendMetric: 'temp',
+        trendHours: 24,
+        showP90: true,
+        calSelectedDay: null,
+        calDaysMap: new Map(),
+        radarLayer: 'radar',
+        radarFrame: 6,
+        radarPlaying: false,
+        moonYear: new Date().getFullYear(),
+        moonMonth: new Date().getMonth(),
+        moonSelDay: null,
+        bioSelDay: null,
+        histDays: 14,
+        histData: null,
+        histStart: '',
+        histEnd: '',
+        outfitDay: 0,
+        data: null,
+        aqiData: null,
+        activeSky: 'sun',
+        diag: { wx: '—', aqi: '—', ms: 0 }
+      };
+
+      const save = () => {
+        try {
+          localStorage.setItem('camoruco_hub_v4', JSON.stringify({
+            location: state.location, source: state.source, theme: state.theme,
+            fxOn: state.fxOn, animSky: state.animSky, parallax: state.parallax,
+            thresholds: state.thresholds, refreshMin: state.refreshMin,
+            units: state.units, alerts: state.alerts
+          }));
+        } catch (_) {}
+      };
+
+      const el = (id) => document.getElementById(id);
+      const RAD = Math.PI / 180, DAY_MS = 86400000, J1970 = 2440588, J2000 = 2451545, OBLIQ = 23.4397 * RAD, SYNODIC = 29.530588853;
+      const SIDEREAL = [
+        { name:'Aries', element:'Fuego', type:'FRUTO', icon:'🔥' }, { name:'Tauro', element:'Tierra', type:'RAÍZ', icon:'🌱' },
+        { name:'Géminis', element:'Aire', type:'FLOR', icon:'🌸' }, { name:'Cáncer', element:'Agua', type:'HOJA', icon:'🍃' },
+        { name:'Leo', element:'Fuego', type:'FRUTO', icon:'🔥' }, { name:'Virgo', element:'Tierra', type:'RAÍZ', icon:'🌱' },
+        { name:'Libra', element:'Aire', type:'FLOR', icon:'🌸' }, { name:'Escorpio', element:'Agua', type:'HOJA', icon:'🍃' },
+        { name:'Sagitario', element:'Fuego', type:'FRUTO', icon:'🔥' }, { name:'Capricornio', element:'Tierra', type:'RAÍZ', icon:'🌱' },
+        { name:'Acuario', element:'Aire', type:'FLOR', icon:'🌸' }, { name:'Piscis', element:'Agua', type:'HOJA', icon:'🍃' }
+      ];
+
+      let audioCtx = null;
+      function playTick(freq = 520) {
+        if (!state.fxOn) return;
+        try {
+          if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+          o.type = 'sine'; o.frequency.value = freq;
+          g.gain.setValueAtTime(0.032, audioCtx.currentTime);
+          g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.045);
+          o.connect(g); g.connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime + 0.045);
+        } catch (_) {}
+      }
+
+      // ==================== FORMATO 12H AM/PM y DD/MM/AAAA ====================
+      function formatISODate(d) { return new Intl.DateTimeFormat('sv-SE', { timeZone:'America/Caracas', year:'numeric', month:'2-digit', day:'2-digit' }).format(d); }
+      function formatDMY(v) { if (!v) return '--/--/----'; const iso = typeof v === 'string' ? v.slice(0,10) : formatISODate(v); const p = iso.split('-'); return p.length === 3 ? `${p[2]}/${p[1]}/${p[0]}` : iso; }
+      function formatDM(v) { return formatDMY(v).slice(0, 5); }
+      function formatLongDMY(iso) { const [y,m,d] = iso.split('-').map(Number), wk = new Intl.DateTimeFormat('es-VE',{weekday:'long'}).format(new Date(y,m-1,d)); return `${wk.charAt(0).toUpperCase()+wk.slice(1)} ${String(d).padStart(2,'0')}/${String(m).padStart(2,'0')}/${y}`; }
+      function hm12(h24, m = 0, compact = false) { const h = ((Number(h24)%24)+24)%24, ap = h>=12?'PM':'AM', h12 = h%12===0?12:h%12; return compact ? `${h12} ${ap}` : `${h12}:${String(Math.floor(m)).padStart(2,'0')} ${ap}`; }
+      function formatTime12hVET(date) { if (!date) return '—'; const pts = new Intl.DateTimeFormat('en-US',{timeZone:'America/Caracas',hour:'numeric',minute:'2-digit',hour12:true}).formatToParts(date); return `${pts.find((x)=>x.type==='hour')?.value||'12'}:${pts.find((x)=>x.type==='minute')?.value||'00'} ${(pts.find((x)=>x.type==='dayPeriod')?.value||'AM').toUpperCase()}`; }
+      function formatIso12h(iso, compact = false) { if (!iso || iso.length < 13) return '—'; return hm12(Number(iso.slice(11,13)), iso.length>=16?Number(iso.slice(14,16)):0, compact); }
+
+      const fmtT = (c) => state.units.temp === 'f' ? (c * 9 / 5 + 32) : c;
+      const unitT = () => state.units.temp === 'f' ? '°F' : '°C';
+      const fmtW = (k) => state.units.wind === 'ms' ? (k / 3.6) : state.units.wind === 'kn' ? (k / 1.852) : k;
+      const unitW = () => state.units.wind === 'ms' ? 'm/s' : state.units.wind === 'kn' ? 'kn' : 'km/h';
+      const fmtP = (h) => state.units.press === 'inhg' ? (h * 0.02953) : h;
+      const unitP = () => state.units.press === 'inhg' ? 'inHg' : 'hPa';
+
+      function calcRH(t, dew) { const a=17.625, b=243.04; return Math.max(5, Math.min(100, Math.round(100 * Math.exp((a*dew)/(b+dew) - (a*t)/(b+t))))); }
+      function calcWetBulb(t, rh) { return +(t * Math.atan(0.151977 * Math.sqrt(rh + 8.313659)) + Math.atan(t + rh) - Math.atan(rh - 1.676331) + 0.00391838 * Math.pow(rh, 1.5) * Math.atan(0.023101 * rh) - 4.686035).toFixed(1); }
+      function calcVPD(t, rh) { return +(0.6108 * Math.exp((17.27 * t) / (t + 237.3)) * (1 - rh / 100)).toFixed(2); }
+      function calcFeels(t, rh, w) { if (t>=26 && rh>=40) return Math.max(t, -8.7847+1.6114*t+2.3385*rh-0.1461*t*rh-0.0123*t*t-0.0164*rh*rh+0.0022*t*t*rh+0.0007*t*rh*rh-0.0000036*t*t*rh*rh); return t-(w>15?(w-15)*0.06:0); }
+      function degToCard(d) { return ['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSO','SO','OSO','O','ONO','NO','NNO'][Math.round(((d%360)+360)%360/22.5)%16]; }
+      function bftNum(k) { const i=[1,5,11,19,28,38,49,61,74,88,102,117].findIndex((v)=>k<=v); return i===-1?12:i; }
+      function visInfo(km) { return km<1?{l:'Muy pobre',p:12}:km<4?{l:'Pobre',p:28}:km<10?{l:'Moderada',p:48}:km<20?{l:'Buena',p:70}:km<40?{l:'Despejada',p:88}:{l:'Cristalina',p:100}; }
+      function uvInfo(u) { return u<=2?{l:'Bajo',c:'#34d399',p:12}:u<=5?{l:'Moderado',c:'#facc15',p:36}:u<=7?{l:'Alto',c:'#f97316',p:60}:u<=10?{l:'Muy alto',c:'#ef4444',p:82}:{l:'Extremo',c:'#a855f7',p:96}; }
+      function aqiInfo(eaqi) { const us=Math.round(eaqi*1.9); return us<=50?{us,l:'Buena',c:'#34d399',p:16}:us<=100?{us,l:'Moderada',c:'#facc15',p:40}:us<=150?{us,l:'Sensible',c:'#f97316',p:65}:{us,l:'Mala',c:'#ef4444',p:88}; }
+      function wxIcon(r, c, n = false) { return r>=10?'⛈️':r>=2?'🌧️':r>=0.4?'🌦️':c>=70?'☁️':c>=35?(n?'☁️':'⛅'):(n?'🌙':'☀️'); }
+
+      function countUp(node, target, suffix = '') {
+        if (!node) return;
+        if (!state.fxOn) { node.textContent = `${Math.round(target)}${suffix}`; return; }
+        const t0 = performance.now();
+        const step = (ts) => {
+          const p = Math.min(1, (ts - t0) / 620), ease = 1 - Math.pow(1 - p, 3);
+          node.textContent = `${Math.round(target * ease)}${suffix}`;
+          if (p < 1) requestAnimationFrame(step);
+        };
+        requestAnimationFrame(step);
+      }
+
+      // Astronomía Lunar y Biodinámica
+      function toDays(date) { return date.valueOf() / DAY_MS - 0.5 + J1970 - J2000; }
+      function sunCoords(d) { const M=(357.5291+0.98560028*d)*RAD, C=(1.9148*Math.sin(M)+0.02*Math.sin(2*M)+0.0003*Math.sin(3*M))*RAD, L=M+C+102.9372*RAD+Math.PI; return { dec:Math.asin(Math.sin(OBLIQ)*Math.sin(L)), ra:Math.atan2(Math.sin(L)*Math.cos(OBLIQ),Math.cos(L)), lon:L }; }
+      function moonCoords(d) { const L=(218.316+13.176396*d)*RAD, M=(134.963+13.064993*d)*RAD, F=(93.272+13.229350*d)*RAD, l=L+6.289*RAD*Math.sin(M), b=5.128*RAD*Math.sin(F); return { ra:Math.atan2(Math.sin(l)*Math.cos(OBLIQ)-Math.tan(b)*Math.sin(OBLIQ),Math.cos(l)), dec:Math.asin(Math.sin(b)*Math.cos(OBLIQ)+Math.cos(b)*Math.sin(OBLIQ)*Math.sin(l)), dist:385001-20905*Math.cos(M), lon:l }; }
+      function getMoonIllum(date) {
+        const d=toDays(date), s=sunCoords(d), m=moonCoords(d), sd=149598000;
+        const phi=Math.acos(Math.sin(s.dec)*Math.sin(m.dec)+Math.cos(s.dec)*Math.cos(m.dec)*Math.cos(s.ra-m.ra));
+        const inc=Math.atan2(sd*Math.sin(phi), m.dist-sd*Math.cos(phi));
+        const ang=Math.atan2(Math.cos(s.dec)*Math.sin(s.ra-m.ra), Math.sin(s.dec)*Math.cos(m.dec)-Math.cos(s.dec)*Math.sin(m.dec)*Math.cos(s.ra-m.ra));
+        const fraction=(1+Math.cos(inc))/2, phase=0.5+0.5*inc*(ang<0?-1:1)/Math.PI;
+        return { fraction, phase, age:phase*SYNODIC, dist:Math.round(m.dist), mag:(-12.73+0.026*Math.abs(inc/RAD)+4e-9*Math.pow(inc/RAD,4)).toFixed(1) };
+      }
+      function getMoonPos(date, lat, lon) {
+        const lw=-lon*RAD, phi=lat*RAD, d=toDays(date), c=moonCoords(d), H=(280.16+360.9856235*d)*RAD-lw-c.ra;
+        let h=Math.asin(Math.sin(phi)*Math.sin(c.dec)+Math.cos(phi)*Math.cos(c.dec)*Math.cos(H));
+        h+=(0.017/Math.tan(h+10.26/(h+5.10)))*RAD;
+        return { altitude:h/RAD, azimuth:((Math.atan2(Math.sin(H),Math.cos(H)*Math.sin(phi)-Math.tan(c.dec)*Math.cos(phi))/RAD)+180)%360 };
+      }
+      function getMoonTimesVET(y, m, d, lat, lon) {
+        const base=Date.UTC(y,m,d,4,0,0); let rise=null, set=null, maxA=-90, transit=null, prev=getMoonPos(new Date(base),lat,lon).altitude;
+        for (let min=10; min<=1440; min+=10) {
+          const dt=new Date(base+min*60000), pos=getMoonPos(dt,lat,lon);
+          if (pos.altitude>maxA) { maxA=pos.altitude; transit={date:dt,alt:pos.altitude}; }
+          if (prev<=-0.13 && pos.altitude>-0.13 && !rise) { const ex=new Date(base+(min-10+((-0.13-prev)/(pos.altitude-prev))*10)*60000); rise={date:ex,az:getMoonPos(ex,lat,lon).azimuth}; }
+          if (prev>=-0.13 && pos.altitude<-0.13 && !set) { const ex=new Date(base+(min-10+((prev+0.13)/(prev-pos.altitude))*10)*60000); set={date:ex,az:getMoonPos(ex,lat,lon).azimuth}; }
+          prev=pos.altitude;
+        }
+        return { rise, set, transit };
+      }
+      function descMoon(p) { return p<0.03||p>=0.97?{name:'Luna nueva',desc:'Inicio de ciclo.'}:p<0.22?{name:'Luna creciente',desc:'Iluminación en aumento.'}:p<0.28?{name:'Cuarto creciente',desc:'Medio disco al atardecer.'}:p<0.47?{name:'Gibosa creciente',desc:'Rumbo a Luna llena.'}:p<0.53?{name:'Luna llena',desc:'Disco completo.'}:p<0.72?{name:'Gibosa menguante',desc:'En descenso.'}:p<0.78?{name:'Cuarto menguante',desc:'De madrugada.'}:{name:'Luna menguante',desc:'Fina hoz.'}; }
+      function renderMoonSVG(phase, size = 40) {
+        const r=44, cx=50, cy=50, wax=phase<=0.5, k=Math.cos(phase*2*Math.PI), rx=Math.abs(k)*r;
+        let lit='';
+        if (phase>=0.015 && phase<=0.985) lit = Math.abs(phase-0.5)<0.015 ? `<circle cx="${cx}" cy="${cy}" r="${r}" fill="#f1f5f9"/>` : `<path d="M ${cx} ${cy-r} A ${r} ${r} 0 0 ${wax?1:0} ${cx} ${cy+r} A ${rx.toFixed(2)} ${r} 0 0 ${wax?(k>0?0:1):(k>0?1:0)} ${cx} ${cy-r} Z" fill="#f1f5f9"/>`;
+        return `<svg viewBox="0 0 100 100" width="${size}" height="${size}" aria-hidden="true"><circle cx="${cx}" cy="${cy}" r="${r}" fill="#1e293b" stroke="rgba(255,255,255,0.22)" stroke-width="2"/>${lit}</svg>`;
+      }
+      function getBioInfo(dayKey) {
+        const [y,m,day]=dayKey.split('-').map(Number), noon=new Date(Date.UTC(y,m-1,day,16,0,0)), d=toDays(noon), mc=moonCoords(d), illum=getMoonIllum(noon);
+        const constellation=SIDEREAL[Math.floor(((((mc.lon/RAD)%360+360)%360)-24.2+360)%360/30)%12];
+        const ascending=moonCoords(d+0.5).dec>moonCoords(d-0.5).dec, Fdeg=((93.272+13.229350*d)%360+360)%360;
+        const isNode=Math.min(Fdeg,Math.abs(Fdeg-180),360-Fdeg)<7.5, isPerigee=illum.dist<365500;
+        return { dayKey, constellation, ascending, illum, phaseInfo:descMoon(illum.phase), isNode, isPerigee, isWaxing:illum.phase<0.5, isFullWindow:Math.abs(illum.phase-0.5)<0.04, caution:isNode||isPerigee };
+      }
+
+      // ==================== CIELO ANIMADO BREEZY + PARALLAX + RADAR LOOP ====================
+      const skyCv = el('breezy-sky-canvas'), skyCtx = skyCv.getContext('2d');
+      let tiltX = 0, tiltY = 0, skyTick = 0, radarPing = 0;
+      const drops = Array.from({ length: 60 }, () => ({ x: Math.random(), y: Math.random(), sp: 0.009 + Math.random() * 0.014, len: 12 + Math.random() * 14 }));
+      const stars = Array.from({ length: 60 }, () => ({ x: Math.random(), y: Math.random() * 0.72, r: 0.7 + Math.random() * 1.5, ph: Math.random() * 6.28 }));
+      window.addEventListener('mousemove', (e) => { if (!state.parallax) return; tiltX = ((e.clientX / window.innerWidth) - 0.5) * 22; tiltY = ((e.clientY / window.innerHeight) - 0.5) * 14; });
+
+      function animLoop() {
+        requestAnimationFrame(animLoop);
+        skyTick += 0.016; radarPing = (radarPing + 0.015) % 1;
+        if (el('sheet-dialog').open && SHEETS[state.activeSheetIdx]?.id === 'radar') drawRadarPopup();
+        if (!state.animSky || !state.fxOn) { skyCv.style.opacity = '0'; return; }
+        skyCv.style.opacity = '0.6';
+        const dpr = Math.min(2, window.devicePixelRatio || 1), W = window.innerWidth, H = window.innerHeight;
+        if (skyCv.width !== Math.floor(W * dpr) || skyCv.height !== Math.floor(H * dpr)) { skyCv.width = Math.floor(W * dpr); skyCv.height = Math.floor(H * dpr); }
+        skyCtx.setTransform(dpr, 0, 0, dpr, 0, 0); skyCtx.clearRect(0, 0, W, H);
+        const mode = state.skyOverride === 'auto' ? state.activeSky : state.skyOverride;
+        const px = state.parallax ? tiltX : 0, py = state.parallax ? tiltY : 0;
+        if (mode === 'rain' || mode === 'storm') {
+          skyCtx.strokeStyle = '#38bdf8'; skyCtx.lineWidth = 1.5; skyCtx.globalAlpha = 0.35;
+          drops.forEach((dr) => { dr.y += dr.sp; if (dr.y > 1) { dr.y = -0.05; dr.x = Math.random(); } skyCtx.beginPath(); skyCtx.moveTo(dr.x * W + px * 0.4, dr.y * H); skyCtx.lineTo(dr.x * W + px * 0.4 + 4, dr.y * H + dr.len); skyCtx.stroke(); });
+          skyCtx.globalAlpha = 1;
+        } else if (mode === 'night') {
+          stars.forEach((st) => { skyCtx.beginPath(); skyCtx.arc(st.x * W + px * 0.3, st.y * H + py * 0.3, st.r, 0, Math.PI * 2); skyCtx.fillStyle = '#fff'; skyCtx.globalAlpha = 0.2 + 0.55 * (0.5 + 0.5 * Math.sin(skyTick * 2 + st.ph)); skyCtx.fill(); });
+          skyCtx.globalAlpha = 1;
+        } else {
+          for (let r = 3; r >= 1; r--) { skyCtx.beginPath(); skyCtx.arc(W * 0.85 + px, H * 0.12 + py, 64 * r + Math.sin(skyTick + r) * 9, 0, Math.PI * 2); skyCtx.fillStyle = '#f59e0b'; skyCtx.globalAlpha = 0.05; skyCtx.fill(); }
+          skyCtx.globalAlpha = 1;
+        }
+      }
+      requestAnimationFrame(animLoop);
+
+      function tickClock() { const n = new Date(); el('hdr-date').textContent = formatDMY(n); el('hdr-clock').textContent = formatTime12hVET(n); }
+      tickClock(); setInterval(tickClock, 10000);
+
+      // ==================== APIs EN VIVO (GOOGLE WEATHERNEXT 3 + OPEN-METEO) ====================
+      function genSimWx(loc) {
+        const now=new Date(); now.setMinutes(0,0,0); const total=360, seed=Math.abs(Math.sin(loc.lat*12.9898+loc.lon*78.233))*100;
+        const baseT=loc.baseTemp??28.4, rb=loc.rainBias??0.95, wb=loc.windBase??11.5;
+        const h={ time:[],temperature_2m:[],temperature_2m_p10:[],temperature_2m_p90:[],dewpoint_2m:[],pressure_msl:[],precipitation:[],precipitation_p90:[],cloud_cover:[],wind_speed_10m:[],wind_gusts_10m:[],wind_direction_10m:[],wind_speed_100m:[],shortwave_radiation:[],visibility:[] };
+        for (let i=0;i<total;i++){
+          const dt=new Date(now.getTime()+i*3600000), iso=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Caracas',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).format(dt).replace(' ','T');
+          const hr=Number(iso.slice(11,13)), day=Math.floor(i/24), diu=Math.sin(((hr-8.5)/24)*Math.PI*2);
+          const temp=+(baseT+diu*4.7+Math.sin((i+seed)/26)*1.3).toFixed(1), sp=+(0.6+(i/total)*2.2).toFixed(1);
+          const cloud=Math.max(6,Math.min(98,42+Math.sin((i+seed*2)/13)*30+(hr>=14&&hr<=19?22:0)));
+          const ghi=hr>=6&&hr<=18?Math.round(Math.max(0,Math.sin(((hr-6.3)/11.9)*Math.PI))*970*(1-cloud/165)):0;
+          const conv=Math.sin((day*1.6+seed)*0.85)>0.15&&hr>=14&&hr<=21;
+          const rain=+(conv?Math.max(0,(Math.sin(i*0.75+seed)+0.4)*5.2*rb):(cloud>82?0.4*rb:0)).toFixed(1);
+          const w10=+(Math.max(3,wb+diu*4.2+Math.sin(i/7+seed)*3.2)).toFixed(1);
+          h.time.push(iso); h.temperature_2m.push(temp); h.temperature_2m_p10.push(+(temp-sp).toFixed(1)); h.temperature_2m_p90.push(+(temp+sp).toFixed(1));
+          h.dewpoint_2m.push(+(temp-(4.0+Math.max(0,diu)*3.5)).toFixed(1)); h.pressure_msl.push(+(1012.0+Math.cos((hr-10)/12*Math.PI*2)*1.8).toFixed(1));
+          h.precipitation.push(rain); h.precipitation_p90.push(+(rain>0?rain*2.1+1.0:(cloud>72?0.6:0)).toFixed(1));
+          h.cloud_cover.push(Math.round(cloud)); h.wind_speed_10m.push(w10); h.wind_gusts_10m.push(+(w10*1.48+4).toFixed(1));
+          h.wind_direction_10m.push(Math.round((55+Math.sin(i/16+seed)*45+360)%360)); h.wind_speed_100m.push(+(w10*1.38+2).toFixed(1));
+          h.shortwave_radiation.push(ghi); h.visibility.push((rain>=4?7:rain>=0.5?15:cloud>80?22:36)*1000);
+        }
+        return h;
+      }
+      function genSimAQI(n) {
+        const o={ european_aqi:[],pm2_5:[],pm10:[],ozone:[],nitrogen_dioxide:[],sulphur_dioxide:[],carbon_monoxide:[],grass_pollen:[],ragweed_pollen:[],mugwort_pollen:[],birch_pollen:[] };
+        for(let i=0;i<n;i++){ o.european_aqi.push(Math.round(25+Math.sin(i/6)*8)); o.pm2_5.push(+(8.4+Math.sin(i/6)*2.5).toFixed(1)); o.pm10.push(+(12.5+Math.sin(i/5)*3).toFixed(1)); o.ozone.push(Math.round(48+Math.sin((i-8)/4)*14)); o.nitrogen_dioxide.push(+(7.5+Math.cos(i/6)*2).toFixed(1)); o.sulphur_dioxide.push(0.8); o.carbon_monoxide.push(240); o.grass_pollen.push(Math.max(2,Math.round(18+Math.sin(i/7)*10))); o.ragweed_pollen.push(9); o.mugwort_pollen.push(4); o.birch_pollen.push(2); }
+        return o;
+      }
+      function normHourly(h) {
+        const n=h.time.length, t=h.temperature_2m, w=h.wind_speed_10m||new Array(n).fill(11);
+        return { time:h.time, temperature_2m:t, temperature_2m_p10:h.temperature_2m_p10||t.map((v,i)=>+(v-(0.7+(i/n)*2)).toFixed(1)), temperature_2m_p90:h.temperature_2m_p90||t.map((v,i)=>+(v+(0.7+(i/n)*2)).toFixed(1)), dewpoint_2m:h.dewpoint_2m||h.dew_point_2m||t.map((v)=>+(v-5).toFixed(1)), pressure_msl:h.pressure_msl||new Array(n).fill(1012), precipitation:h.precipitation||new Array(n).fill(0), precipitation_p90:h.precipitation_p90||(h.precipitation||new Array(n).fill(0)).map((p)=>+(p>0?p*2+0.8:0).toFixed(1)), cloud_cover:h.cloud_cover||new Array(n).fill(35), wind_speed_10m:w, wind_gusts_10m:h.wind_gusts_10m||w.map((v)=>+(v*1.45+3).toFixed(1)), wind_direction_10m:h.wind_direction_10m||new Array(n).fill(50), wind_speed_100m:h.wind_speed_100m||w.map((v)=>+(v*1.38).toFixed(1)), shortwave_radiation:h.shortwave_radiation||new Array(n).fill(0), visibility:h.visibility||new Array(n).fill(32000) };
+      }
+      function curIdx(times) { const nowIso=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Caracas',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',hour12:false}).format(new Date()).replace(' ','T'); const i=times.findIndex((t)=>t.slice(0,13)>=nowIso.slice(0,13)); return i>=0?i:0; }
+
+      async function fetchAQI(loc) {
+        try {
+          const c=new AbortController(), tm=setTimeout(()=>c.abort(),4500);
+          const res=await fetch(`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${loc.lat.toFixed(4)}&longitude=${loc.lon.toFixed(4)}&hourly=european_aqi,pm2_5,pm10,ozone,nitrogen_dioxide,sulphur_dioxide,carbon_monoxide,grass_pollen,ragweed_pollen,mugwort_pollen,birch_pollen&timezone=America%2FCaracas&forecast_days=5`,{signal:c.signal});
+          clearTimeout(tm);
+          if (res.ok) { const j=await res.json(); if (j?.hourly?.european_aqi?.length) { state.aqiData=j.hourly; state.diag.aqi='LIVE'; renderHub(); return; } }
+        } catch(_) {}
+        state.aqiData=genSimAQI(120); state.diag.aqi='SIM'; renderHub();
+      }
+
+      async function fetchForecast(loc) {
+        const t0=performance.now(); el('status-dot').className='w-2.5 h-2.5 rounded-full bg-amber-400 shrink-0'; fetchAQI(loc);
+        const base=`latitude=${loc.lat.toFixed(4)}&longitude=${loc.lon.toFixed(4)}&timezone=America%2FCaracas&forecast_days=15`;
+        const names={ wn3:'WeatherNext 3', best_match:'Open-Meteo', ecmwf_ifs025:'ECMWF IFS', gfs_seamless:'NOAA GFS' };
+        if (state.source==='wn3') {
+          try {
+            const c=new AbortController(), tm=setTimeout(()=>c.abort(),5000);
+            const res=await fetch(`https://ensemble-api.open-meteo.com/v1/ensemble?${base}&hourly=temperature_2m,temperature_2m_p10,temperature_2m_p90,dewpoint_2m,pressure_msl,precipitation,precipitation_p90,cloud_cover,wind_speed_10m,wind_direction_10m,wind_speed_100m,shortwave_radiation&models=google_weathernext3_ensemble_mean`,{signal:c.signal});
+            clearTimeout(tm);
+            if (res.ok) { const j=await res.json(); if (j?.hourly?.temperature_2m?.length) { state.data=normHourly(j.hourly); state.diag.wx='WN3 LIVE'; state.diag.ms=Math.round(performance.now()-t0); doneWx(true, names.wn3); return; } }
+          } catch(_) {}
+        }
+        try {
+          const c=new AbortController(), tm=setTimeout(()=>c.abort(),4500);
+          const mp=state.source==='wn3'||state.source==='best_match'?'':`&models=${state.source}`;
+          const res=await fetch(`https://api.open-meteo.com/v1/forecast?${base}&hourly=temperature_2m,dew_point_2m,pressure_msl,precipitation,cloud_cover,wind_speed_10m,wind_gusts_10m,wind_direction_10m,wind_speed_100m,shortwave_radiation,visibility${mp}`,{signal:c.signal});
+          clearTimeout(tm);
+          if (res.ok) { const j=await res.json(); if (j?.hourly?.temperature_2m?.length) { state.data=normHourly(j.hourly); state.diag.wx='OM LIVE'; state.diag.ms=Math.round(performance.now()-t0); doneWx(true, names[state.source]||'Open-Meteo'); return; } }
+        } catch(_) {}
+        state.data=genSimWx(loc); state.diag.wx='SIM'; state.diag.ms=Math.round(performance.now()-t0); doneWx(false, `${names[state.source]} · Sim`);
+      }
+
+      function doneWx(live, lbl) {
+        el('status-dot').className='w-2.5 h-2.5 rounded-full shrink-0 '+(live?'bg-emerald-400':'bg-sky-400');
+        el('hero-src').textContent=lbl;
+        const d=state.data, map=new Map();
+        for(let i=0;i<d.time.length;i++){ const k=d.time[i].slice(0,10); if(!map.has(k)) map.set(k,[]); map.get(k).push(i); }
+        state.calDaysMap=map;
+        if(!state.calSelectedDay||!map.has(state.calSelectedDay)) state.calSelectedDay=Array.from(map.keys())[0];
+        renderHub();
+      }
+
+      // ==================== RENDER DE LA PÁGINA PRINCIPAL (CERO SCROLL) ====================
+      function renderHub() {
+        const d=state.data, a=state.aqiData; if (!d) return;
+        const idx=curIdx(d.time), loc=state.location;
+        el('hdr-city').textContent=`${loc.name} ▾`;
+        const tC=d.temperature_2m[idx], dw=d.dewpoint_2m[idx], rh=calcRH(tC,dw), wb=calcWetBulb(tC,rh), fl=calcFeels(tC,rh,d.wind_speed_10m[idx]);
+        const rn=d.precipitation[idx]||0, cl=Math.round(d.cloud_cover[idx]||30), hr=Number(d.time[idx].slice(11,13)), isNight=hr<6||hr>=19;
+        const w10=d.wind_speed_10m[idx], wDir=d.wind_direction_10m[idx], ghi=Math.round(d.shortwave_radiation[idx]||0), uv=isNight?0:Math.min(13,Math.round(ghi/90));
+        const press=d.pressure_msl[idx]||1012, visKm=(d.visibility[idx]||32000)/1000;
+        const ai=a?Math.min(idx,(a.european_aqi?.length||1)-1):0, aI=aqiInfo(Math.round(a?.european_aqi?.[ai]??25));
+        const todayKey=d.time[idx].slice(0,10), bio=getBioInfo(todayKey);
+
+        state.activeSky = isNight?'night':rn>=6?'storm':rn>=0.4?'rain':tC>=33?'heat':'sun';
+        el('hero-art').innerHTML = isNight ? renderMoonSVG(bio.illum.phase, 66) : `<svg viewBox="0 0 100 100" class="w-16 h-16"><circle cx="50" cy="48" r="24" fill="#fbbf24"/>${cl>=45?'<path d="M24 72h50a13 13 0 0 0 2-25.8A18 18 0 0 0 42 40a15 15 0 0 0-18 32z" fill="#e2e8f0"/>':''}</svg>`;
+        countUp(el('hero-temp'), fmtT(tC), '°');
+        el('hero-cond').textContent = state.activeSky==='storm'?'Tormenta':state.activeSky==='rain'?'Lluvia':state.activeSky==='night'?'Noche clara':cl>=60?'Nublado':'Despejado';
+
+        let dMax=-99, nMin=99, r24=0;
+        for(let i=idx;i<Math.min(idx+24,d.time.length);i++){ dMax=Math.max(dMax,d.temperature_2m[i]); nMin=Math.min(nMin,d.temperature_2m[i]); r24+=(d.precipitation[i]||0); }
+        el('hero-feels').textContent=`${Math.round(fmtT(fl))}°`;
+        el('hero-wb').textContent=`${Math.round(fmtT(wb))}°`;
+        el('hero-hl').textContent=`↑${Math.round(fmtT(dMax))}° ↓${Math.round(fmtT(nMin))}°`;
+        el('hero-bio-tag').textContent=`${bio.constellation.icon} ${bio.constellation.type} · ${bio.ascending?'↑':'↓'}`;
+        el('hero-rain-tag').textContent=`🌧️ ${r24.toFixed(1)} mm`;
+        el('hero-alert-tag').textContent=r24>=12?'⚠ Lluvia alta':bio.caution?'⚠ Cautela lunar':'✓ Estable';
+
+        // Construir los 12 botones compactos sin cortar ninguna palabra
+        const liveValues = {
+          wind:     { v:`${fmtW(w10).toFixed(0)} ${unitW()}`, s:`${degToCard(wDir)} · Bft ${bftNum(w10)}` },
+          humidity: { v:`${rh}%`, s:`Rocío ${Math.round(fmtT(dw))}°` },
+          uv:       { v:`UV ${uv}`, s:`${uvInfo(uv).l} · ${ghi} W/m²` },
+          aqi:      { v:`AQI ${aI.us}`, s:`${aI.l} · Polen` },
+          pressure: { v:`${state.units.press==='inhg'?fmtP(press).toFixed(1):Math.round(press)} ${unitP()}`, s:`Vis. ${Math.round(visKm)} km` },
+          heatmap:  { v:`7D × 6`, s:`Matriz 12h` },
+          trend:    { v:`15 Días`, s:`Curva P10–P90` },
+          radar:    { v:`En vivo`, s:`Portuguesa` },
+          moon:     { v:`${Math.round(bio.illum.fraction*100)}%`, s:bio.phaseInfo.name },
+          bio:      { v:bio.constellation.type, s:`${bio.constellation.name} · 3R` },
+          history:  { v:`${state.histDays}D`, s:`Archivo ERA5` },
+          recap:    { v:`Wrapped`, s:`Ropa · 11 Alertas` }
+        };
+
+        const grid=el('hub-grid'); grid.innerHTML='';
+        SHEETS.forEach((sh, i) => {
+          const lv=liveValues[sh.id];
+          const btn=document.createElement('button'); btn.type='button';
+          btn.className='hub-btn px-2.5 py-2 flex items-center justify-between gap-2';
+          btn.innerHTML=`<div class="flex flex-col items-center justify-center gap-1 shrink-0 w-[64px]">
+            <span class="app-squircle text-2xl" style="background:linear-gradient(155deg,color-mix(in srgb,${sh.col} 38%,#1e293b),color-mix(in srgb,${sh.col} 18%,#090d18));border:1.5px solid color-mix(in srgb,${sh.col} 55%,rgba(255,255,255,0.25));">${sh.ico}</span>
+            <span class="text-[11px] font-extrabold leading-tight text-center">${sh.name}</span>
+          </div>
+          <div class="data-badge-3d flex-1 min-w-0 px-2.5 py-2 flex flex-col justify-center items-end text-right tabular-nums" style="border-color:color-mix(in srgb,${sh.col} 58%,rgba(255,255,255,0.22));">
+            <span class="text-sm sm:text-base font-black leading-tight" style="color:${sh.col};">${lv.v}</span>
+            <span class="text-[10px] sm:text-[11px] font-bold txt-muted leading-tight mt-0.5">${lv.s}</span>
+          </div>`;
+          btn.addEventListener('click', () => openSheet(i));
+          grid.appendChild(btn);
+        });
+        syncStoryBars();
+      }
+
+      function buildStoryBars() {}
+      function syncStoryBars() {}
+
+      // ==================== POP-UP GRANDE INTERACTIVO PARA CADA UNA DE LAS 12 HOJAS ====================
+      function openSheet(index) {
+        if (!state.data) return;
+        state.activeSheetIdx = ((index % SHEETS.length) + SHEETS.length) % SHEETS.length;
+        const sh = SHEETS[state.activeSheetIdx];
+        playTick(480 + state.activeSheetIdx * 24);
+        syncStoryBars();
+        el('sheet-ico').textContent = sh.ico;
+        el('sheet-title').textContent = sh.name;
+        el('sheet-sub').textContent = `${state.location.name} · ${formatDMY(new Date())} · ${formatTime12hVET(new Date())} VET`;
+        el('sheet-prev').style.display = ''; el('sheet-next').style.display = '';
+        renderSheetContent(sh.id);
+        if (!el('sheet-dialog').open) el('sheet-dialog').showModal();
+      }
+
+      function renderSheetContent(id) {
+        const d=state.data, a=state.aqiData, idx=curIdx(d.time), b=el('sheet-body');
+        if (id==='wind') {
+          const w10=d.wind_speed_10m[idx], wG=d.wind_gusts_10m[idx], w100=d.wind_speed_100m[idx], dir=d.wind_direction_10m[idx];
+          b.innerHTML=`<div class="flex flex-col items-center py-2">
+            <div class="w-44 h-44 rounded-full glass-sub flex items-center justify-center relative">
+              <span class="absolute top-2 text-xs font-black txt-accent">N</span><span class="absolute bottom-2 text-xs txt-muted">S</span>
+              <span class="absolute right-3 text-xs txt-muted">E</span><span class="absolute left-3 text-xs txt-muted">O</span>
+              <svg viewBox="0 0 100 100" class="w-36 h-36"><g id="pop-compass" transform="rotate(0 50 50)" style="transition:transform 0.9s cubic-bezier(0.22,1.3,0.36,1);"><path d="M50 12 L68 58 L50 48 L32 58 Z" fill="#38bdf8"/><path d="M50 88 L62 54 L50 62 L38 54 Z" fill="#64748b" opacity="0.5"/><circle cx="50" cy="50" r="6" fill="#040711" stroke="#38bdf8" stroke-width="3"/></g></svg>
+            </div>
+            <div class="text-3xl font-black mt-3 tabular-nums">${fmtW(w10).toFixed(1)} ${unitW()}</div>
+            <div class="txt-muted">Origen ${degToCard(dir)} (${Math.round(dir)}°) · Escala Beaufort ${bftNum(w10)}</div>
+          </div>
+          <div class="grid grid-cols-3 gap-2 text-center tabular-nums">
+            <div class="glass-sub p-3"><span class="txt-muted block">Superficie 10m</span><strong class="text-base font-extrabold">${fmtW(w10).toFixed(1)} ${unitW()}</strong></div>
+            <div class="glass-sub p-3"><span class="txt-muted block">Ráfagas pico</span><strong class="text-base font-extrabold text-sky-400">${fmtW(wG).toFixed(1)} ${unitW()}</strong></div>
+            <div class="glass-sub p-3"><span class="txt-muted block">Altura 100m</span><strong class="text-base font-extrabold">${fmtW(w100).toFixed(1)} ${unitW()}</strong></div>
+          </div>`;
+          setTimeout(()=>{ const g=el('pop-compass'); if(g) g.setAttribute('transform',`rotate(${(dir+180)%360} 50 50)`); }, 60);
+        } else if (id==='humidity') {
+          const tC=d.temperature_2m[idx], dw=d.dewpoint_2m[idx], rh=calcRH(tC,dw), vpd=calcVPD(tC,rh);
+          let rD=0, rN=0; for(let i=idx;i<Math.min(idx+24,d.time.length);i++){ const h=Number(d.time[i].slice(11,13)); if(h>=6&&h<=17) rD+=d.precipitation[i]||0; else rN+=d.precipitation[i]||0; }
+          const s12=d.precipitation.slice(idx,idx+12), mxR=Math.max(2,...s12);
+          b.innerHTML=`<div class="relative rounded-3xl overflow-hidden glass-sub h-40 flex items-center justify-center">
+            <div class="absolute inset-x-0 bottom-0 transition-all duration-700" style="height:${rh}%;background:linear-gradient(180deg,rgba(56,189,248,0.68),rgba(37,99,235,0.42));"></div>
+            <div class="relative z-10 text-center"><div class="text-5xl font-black tabular-nums">${rh}%</div><div class="text-xs font-bold mt-1">Punto de rocío ${Math.round(fmtT(dw))}${unitT()} · VPD ${vpd} kPa</div></div>
+          </div>
+          <div class="grid grid-cols-3 gap-2 text-center tabular-nums">
+            <div class="glass-sub p-3"><span class="txt-muted block">Día (6AM–6PM)</span><strong class="text-base font-extrabold txt-accent">${rD.toFixed(1)} mm</strong></div>
+            <div class="glass-sub p-3"><span class="txt-muted block">Noche</span><strong class="text-base font-extrabold">${rN.toFixed(1)} mm</strong></div>
+            <div class="glass-sub p-3"><span class="txt-muted block">Nubosidad</span><strong class="text-base font-extrabold">${Math.round(d.cloud_cover[idx])}%</strong></div>
+          </div>
+          <div class="glass-sub p-3.5 space-y-2"><div class="font-bold">Nowcasting próximas 12h (12h AM/PM)</div>
+            <div class="grid grid-cols-6 sm:grid-cols-12 gap-1.5 items-end h-14">${s12.map((v,k)=>`<div class="flex flex-col items-center gap-1 h-full justify-end"><div class="w-full rounded-full bg-sky-400" style="height:${Math.max(12,Math.round((v/mxR)*100))}%;opacity:${v>0?0.9:0.2}"></div><span class="text-[10px] txt-muted tabular-nums">${formatIso12h(d.time[idx+k],true)}</span></div>`).join('')}</div>
+          </div>`;
+        } else if (id==='uv') {
+          const ghi=Math.round(d.shortwave_radiation[idx]||0), uv=Math.min(13,Math.round(ghi/90)), uI=uvInfo(uv), tC=d.temperature_2m[idx], rh=calcRH(tC,d.dewpoint_2m[idx]);
+          let pG=0, pIso=d.time[idx]; for(let i=idx;i<Math.min(idx+24,d.time.length);i++) if((d.shortwave_radiation[i]||0)>pG){ pG=d.shortwave_radiation[i]; pIso=d.time[i]; }
+          b.innerHTML=`<div class="flex flex-col items-center py-2">
+            <div class="relative w-36 h-36 flex items-center justify-center">
+              <div class="absolute inset-0 rounded-full blur-xl anim-aura" style="background:${uI.c};"></div>
+              <div class="relative z-10 w-28 h-28 rounded-full glass-sub flex flex-col items-center justify-center"><span class="text-4xl font-black tabular-nums">${uv}</span><span class="text-xs font-bold" style="color:${uI.c};">${uI.l}</span></div>
+            </div>
+            <div class="w-full h-2.5 rounded-full mt-4 relative" style="background:linear-gradient(90deg,#34d399,#facc15,#f97316,#ef4444,#a855f7);"><span class="w-4 h-4 rounded-full bg-white border-2 border-slate-900 absolute top-1/2 -translate-y-1/2" style="left:${uI.p}%;"></span></div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 tabular-nums">
+            <div class="glass-sub p-3 flex justify-between"><span class="txt-muted">Pico UV 24h (${formatIso12h(pIso)})</span><strong class="text-amber-400">UV ${Math.min(13,Math.round(pG/90))} · ${Math.round(pG)} W/m²</strong></div>
+            <div class="glass-sub p-3 flex justify-between"><span class="txt-muted">Bulbo húmedo (Stull)</span><strong>${Math.round(fmtT(calcWetBulb(tC,rh)))}${unitT()}</strong></div>
+          </div>
+          <div class="glass-sub p-4 space-y-2 text-center"><div id="pop-sol-lbl" class="font-bold txt-accent tabular-nums">Arco Solar · Desliza para explorar</div>
+            <svg viewBox="0 0 240 86" class="w-full h-20"><path d="M24 72 A96 96 0 0 1 216 72" fill="none" stroke="rgba(255,255,255,0.18)" stroke-width="5"/><circle id="pop-sol-dot" cx="120" cy="14" r="9" fill="#fbbf24"/></svg>
+            <input id="pop-sol-rng" type="range" min="0" max="100" value="50" class="w-full accent-amber-400 cursor-pointer"/>
+            <div class="flex justify-between text-[11px] txt-muted tabular-nums"><span>🌅 6:22 AM</span><span>🌇 6:14 PM</span></div></div>`;
+          setTimeout(()=>{ const r=el('pop-sol-rng'); if(!r) return; const u=()=>{ const f=r.value/100, ang=Math.PI*(1-f), tot=Math.round(382+f*712); el('pop-sol-dot').setAttribute('cx',(120+96*Math.cos(ang)).toFixed(1)); el('pop-sol-dot').setAttribute('cy',(72-96*Math.sin(ang)).toFixed(1)); el('pop-sol-lbl').textContent=`${hm12(Math.floor(tot/60),tot%60)} VET · Alt ${Math.round(Math.sin(f*Math.PI)*68)}°`; }; r.oninput=u; u(); },0);
+        } else if (id==='aqi') {
+          const ai=a?Math.min(idx,(a.european_aqi?.length||1)-1):0, eaqi=Math.round(a?.european_aqi?.[ai]??25), aI=aqiInfo(eaqi);
+          const pols=[['PM2.5',`${(a?.pm2_5?.[ai]??8.4).toFixed(1)} µg/m³`],['PM10',`${Math.round(a?.pm10?.[ai]??12)} µg/m³`],['Ozono (O₃)',`${Math.round(a?.ozone?.[ai]??48)} µg/m³`],['NO₂',`${(a?.nitrogen_dioxide?.[ai]??7.5).toFixed(1)} µg/m³`],['SO₂','0.8 µg/m³'],['CO',`${Math.round(a?.carbon_monoxide?.[ai]??240)} µg/m³`]];
+          const alr=[['Gramíneas',Math.round(a?.grass_pollen?.[ai]??18)],['Malezas',Math.round(a?.ragweed_pollen?.[ai]??9)],['Artemisa',Math.round(a?.mugwort_pollen?.[ai]??4)],['Árboles',Math.round(a?.birch_pollen?.[ai]??2)]];
+          b.innerHTML=`<div class="glass-sub p-4 flex items-center justify-between"><div><div class="text-3xl font-black tabular-nums" style="color:${aI.c};">US AQI ${aI.us}</div><div class="font-bold">${aI.l} · EAQI Europeo ${eaqi}</div></div><span class="text-4xl">😷</span></div>
+          <div class="grid grid-cols-3 gap-2 tabular-nums">${pols.map(([k,v])=>`<div class="glass-sub p-3"><span class="txt-muted block">${k}</span><strong class="text-sm font-extrabold">${v}</strong></div>`).join('')}</div>
+          <div class="font-bold txt-accent pt-1">🌼 Polen y Alérgenos (gr/m³)</div>
+          <div class="grid grid-cols-2 gap-2 tabular-nums">${alr.map(([k,v])=>`<div class="glass-sub p-3 flex justify-between"><span>${k}</span><strong>${v} gr/m³</strong></div>`).join('')}</div>`;
+        } else if (id==='pressure') {
+          const p=d.pressure_msl[idx]||1012, dp=p-(d.pressure_msl[Math.max(0,idx-6)]||p), frac=Math.max(0,Math.min(1,(p-963)/100)), vk=(d.visibility[idx]||32000)/1000, vi=visInfo(vk);
+          b.innerHTML=`<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="glass-sub p-4 flex flex-col items-center"><svg viewBox="0 0 120 90" class="w-40 h-28"><path d="M18 76 A46 46 0 1 1 102 76" fill="none" stroke="rgba(255,255,255,0.15)" stroke-width="10" stroke-linecap="round"/><path d="M18 76 A46 46 0 1 1 102 76" fill="none" stroke="#a78bfa" stroke-width="10" stroke-linecap="round" stroke-dasharray="217" stroke-dashoffset="${(217*(1-frac)).toFixed(1)}"/><g transform="rotate(${(-130+frac*260).toFixed(1)} 60 52)"><line x1="60" y1="52" x2="60" y2="18" stroke="#fff" stroke-width="3" stroke-linecap="round"/></g><text x="60" y="74" text-anchor="middle" font-size="18" font-weight="800" fill="#fff">${state.units.press==='inhg'?fmtP(p).toFixed(2):Math.round(p)}</text></svg><div class="font-bold">Tendencia 6h: ${dp>=0?'+':''}${dp.toFixed(1)} hPa</div></div>
+            <div class="glass-sub p-4 flex flex-col justify-center space-y-2 text-center"><div class="text-xs txt-muted">Visibilidad (6 niveles)</div><div class="text-4xl font-black tabular-nums">${vk.toFixed(1)} km</div><div class="font-bold text-teal-400">${vi.l} · ${(vk*0.621).toFixed(1)} mi</div><div class="w-full h-2 rounded-full bg-white/10 overflow-hidden"><div class="h-full bg-teal-400" style="width:${vi.p}%;"></div></div></div>
+          </div>`;
+        } else if (id==='heatmap') {
+          b.innerHTML=`<div class="flex flex-wrap gap-1.5">
+            <button type="button" class="btn-pill hm-m px-3.5 py-1.5 text-xs" data-m="temp" aria-pressed="${state.heatMode==='temp'}">🌡️ Temperatura</button>
+            <button type="button" class="btn-pill hm-m px-3.5 py-1.5 text-xs" data-m="rain" aria-pressed="${state.heatMode==='rain'}">🌧️ Lluvia</button>
+            <button type="button" class="btn-pill hm-m px-3.5 py-1.5 text-xs" data-m="wind" aria-pressed="${state.heatMode==='wind'}">💨 Viento</button>
+          </div>
+          <div id="pop-hm-info" class="glass-sub p-3.5 font-bold tabular-nums">Toca cualquier celda para ver el detalle horario (12h AM/PM)</div>
+          <div class="grid grid-cols-7 gap-1 text-center text-[11px] font-bold txt-muted"><div class="text-left">Fecha</div><div>12 AM</div><div>4 AM</div><div>8 AM</div><div>12 PM</div><div>4 PM</div><div>8 PM</div></div>
+          <div id="pop-hm-grid" class="space-y-1.5"></div>`;
+          b.querySelectorAll('.hm-m').forEach((bt)=>bt.onclick=()=>{ state.heatMode=bt.dataset.m; renderSheetContent('heatmap'); });
+          const keys=Array.from(state.calDaysMap.keys()).slice(0,7), slots=[0,4,8,12,16,20], g=el('pop-hm-grid');
+          keys.forEach((dk)=>{
+            const di=state.calDaysMap.get(dk)||[], row=document.createElement('div'); row.className='grid grid-cols-7 gap-1 items-center';
+            row.innerHTML=`<div class="text-[11px] font-bold txt-muted tabular-nums">${formatDM(dk)}</div>`;
+            slots.forEach((hr)=>{
+              const m=di.find((i)=>Number(d.time[i].slice(11,13))===hr)??di[0], tC=d.temperature_2m[m], rn=d.precipitation[m]||0, wn=d.wind_speed_10m[m]||0;
+              const bg=state.heatMode==='temp'?`hsla(${Math.round(215-Math.max(0,Math.min(1,(tC-20)/16))*195)},85%,38%,0.8)`:state.heatMode==='rain'?`rgba(56,189,248,${(0.14+Math.min(1,rn/8)*0.78).toFixed(2)})`:`rgba(52,211,153,${(0.15+Math.min(1,wn/30)*0.72).toFixed(2)})`;
+              const c=document.createElement('button'); c.type='button'; c.className='py-2 rounded-xl font-extrabold text-xs tabular-nums cursor-pointer'; c.style.background=bg;
+              c.textContent=state.heatMode==='temp'?`${Math.round(fmtT(tC))}°`:state.heatMode==='rain'?`${rn.toFixed(1)}`:`${fmtW(wn).toFixed(0)}`;
+              c.onclick=()=>{ playTick(550); el('pop-hm-info').textContent=`${formatLongDMY(dk)} · ${hm12(hr,0)} VET · ${Math.round(fmtT(tC))}${unitT()} · Lluvia ${rn.toFixed(1)} mm · Viento ${fmtW(wn).toFixed(0)} ${unitW()}`; };
+              row.appendChild(c);
+            });
+            g.appendChild(row);
+          });
+        } else if (id==='trend') {
+          const keys=Array.from(state.calDaysMap.keys()).slice(0,15);
+          if(!state.calSelectedDay||!state.calDaysMap.has(state.calSelectedDay)) state.calSelectedDay=keys[0];
+          const selIdx=state.calDaysMap.get(state.calSelectedDay)||[];
+          const sH=curIdx(d.time), eH=Math.min(d.time.length,sH+state.trendHours);
+          const sl=[]; for(let i=sH;i<eH;i++) sl.push(i);
+          const mMeta={
+            temp:{ ico:'🌡️', lbl:'Temp', col:'#f59e0b', sheet:11, sheetLbl:'Ver Resumen ›' },
+            rain:{ ico:'🌧️', lbl:'Lluvia', col:'#38bdf8', sheet:7, sheetLbl:'Abrir Radar Vivo ›' },
+            wind:{ ico:'💨', lbl:'Viento', col:'#34d399', sheet:0, sheetLbl:'Abrir Brújula ›' },
+            uv:  { ico:'☀️', lbl:'UV', col:'#facc15', sheet:2, sheetLbl:'Abrir Aura UV ›' },
+            aqi: { ico:'😷', lbl:'Aire', col:'#2dd4bf', sheet:3, sheetLbl:'Abrir Aire y Polen ›' },
+            rh:  { ico:'💧', lbl:'Hum.', col:'#a78bfa', sheet:1, sheetLbl:'Abrir Agua Líquida ›' }
+          };
+          const cm=mMeta[state.trendMetric]||mMeta.temp;
+
+          // Construir submenú detallado según la métrica activa
+          let subCards=[], subNote='';
+          if(state.trendMetric==='temp'){
+            const ts=sl.map((i)=>d.temperature_2m[i]), mx=Math.max(...ts), mn=Math.min(...ts), avg=ts.reduce((x,y)=>x+y,0)/ts.length;
+            const mxI=sl[ts.indexOf(mx)], mnI=sl[ts.indexOf(mn)];
+            const p10=Math.min(...sl.map((i)=>d.temperature_2m_p10[i])), p90=Math.max(...sl.map((i)=>d.temperature_2m_p90[i]));
+            const wbNow=calcWetBulb(d.temperature_2m[idx],calcRH(d.temperature_2m[idx],d.dewpoint_2m[idx]));
+            subCards=[['Máxima',`${Math.round(fmtT(mx))}${unitT()}`,`${formatDM(d.time[mxI])} · ${formatIso12h(d.time[mxI],true)}`],['Mínima',`${Math.round(fmtT(mn))}${unitT()}`,`${formatDM(d.time[mnI])} · ${formatIso12h(d.time[mnI],true)}`],['Banda P10–P90',`${Math.round(fmtT(p10))}°–${Math.round(fmtT(p90))}°`,'WeatherNext 3'],['Media / Bulbo',`${fmtT(avg).toFixed(1)}° / ${Math.round(fmtT(wbNow))}°`,'Promedio y Stull']];
+            subNote='Rango térmico completo y banda probabilística P10–P90 para el horizonte seleccionado.';
+          } else if(state.trendMetric==='rain'){
+            const rs=sl.map((i)=>d.precipitation[i]||0), tot=rs.reduce((x,y)=>x+y,0), pk=Math.max(...rs), pkI=sl[rs.indexOf(pk)];
+            const p90=Math.max(...sl.map((i)=>d.precipitation_p90[i]||0));
+            const rDay=sl.filter((i)=>{const h=Number(d.time[i].slice(11,13));return h>=6&&h<=17;}).reduce((x,i)=>x+(d.precipitation[i]||0),0);
+            const rNight=tot-rDay;
+            subCards=[['Acumulado',`${tot.toFixed(1)} mm`,`En ${state.trendHours<=72?state.trendHours+'h':(state.trendHours/24)+'D'}`],['Pico horario',`${pk.toFixed(1)} mm/h`,`${formatDM(d.time[pkI])} · ${formatIso12h(d.time[pkI],true)}`],['Escenario P90',`${p90.toFixed(1)} mm/h`,'Techo WeatherNext 3'],['Día / Noche',`${rDay.toFixed(1)} / ${rNight.toFixed(1)}`,'6AM-6PM vs Noche']];
+            subNote='Precipitación esperada, intensidad pico y distribución día/noche en Camoruco.';
+          } else if(state.trendMetric==='wind'){
+            const ws=sl.map((i)=>d.wind_speed_10m[i]||0), gs=sl.map((i)=>d.wind_gusts_10m[i]||0), w1=sl.map((i)=>d.wind_speed_100m[i]||0);
+            const mx=Math.max(...ws), mxI=sl[ws.indexOf(mx)], gMx=Math.max(...gs), w1Mx=Math.max(...w1), avg=ws.reduce((x,y)=>x+y,0)/ws.length;
+            subCards=[['Máx 10m',`${fmtW(mx).toFixed(0)} ${unitW()}`,`Bft ${bftNum(mx)} · ${formatIso12h(d.time[mxI],true)}`],['Ráfaga pico',`${fmtW(gMx).toFixed(0)} ${unitW()}`,'Rachas en superficie'],['Altura 100m',`${fmtW(w1Mx).toFixed(0)} ${unitW()}`,'Corriente en altura'],['Media / Dir.',`${fmtW(avg).toFixed(0)} ${unitW()}`,`Origen ${degToCard(d.wind_direction_10m[mxI])}`]];
+            subNote='Perfil completo de viento (10m, ráfagas y 100m) con escala Beaufort.';
+          } else if(state.trendMetric==='uv'){
+            const gs=sl.map((i)=>d.shortwave_radiation[i]||0), mxG=Math.max(...gs), mxI=sl[gs.indexOf(mxG)], mxU=Math.min(13,Math.round(mxG/90));
+            const hrsHigh=sl.filter((i)=>Math.round((d.shortwave_radiation[i]||0)/90)>=7).length;
+            subCards=[['UV Máximo',`UV ${mxU}`,`${uvInfo(mxU).l}`],['Hora pico',`${formatIso12h(d.time[mxI])}`,`${formatDM(d.time[mxI])} VET`],['Radiación pico',`${Math.round(mxG)} W/m²`,'Onda corta solar'],['Horas UV 7+',`${hrsHigh} h`,'Protección 11AM-3PM']];
+            subNote='Radiación solar máxima y ventana de exposición UV elevada.';
+          } else if(state.trendMetric==='aqi'){
+            const aq=state.aqiData?.european_aqi||[], ai=Math.min(idx,Math.max(0,aq.length-1)), eaqi=Math.round(aq[ai]??25), aI=aqiInfo(eaqi);
+            subCards=[['US AQI',`${aI.us}`,`${aI.l}`],['EAQI Europeo',`${eaqi}`,'Índice Copernicus'],['PM2.5 / PM10',`${(state.aqiData?.pm2_5?.[ai]??8.4).toFixed(1)} / ${Math.round(state.aqiData?.pm10?.[ai]??12)}`,'µg/m³ actual'],['Polen Pastos',`${Math.round(state.aqiData?.grass_pollen?.[ai]??18)} gr/m³`,'Alérgenos campo']];
+            subNote='Calidad del aire en vivo, material particulado y carga de polen.';
+          } else {
+            const rhs=sl.map((i)=>calcRH(d.temperature_2m[i],d.dewpoint_2m[i])), mx=Math.max(...rhs), mn=Math.min(...rhs), avg=Math.round(rhs.reduce((x,y)=>x+y,0)/rhs.length);
+            const dwAvg=sl.reduce((x,i)=>x+d.dewpoint_2m[i],0)/sl.length, vpdNow=calcVPD(d.temperature_2m[idx],calcRH(d.temperature_2m[idx],d.dewpoint_2m[idx]));
+            subCards=[['Máxima / Mín',`${mx}% / ${mn}%`,'Rango humedad'],['Promedio',`${avg}%`,avg>=75?'Húmedo tropical':'Confortable'],['Punto rocío',`${Math.round(fmtT(dwAvg))}${unitT()}`,'Promedio periodo'],['VPD agrícola',`${vpdNow} kPa`,vpdNow<0.8?'Riesgo hongos':'Óptimo cultivos']];
+            subNote='Humedad relativa, punto de rocío y déficit de presión de vapor (VPD).';
+          }
+
+          const parts=[{t:'Mañana',s:'6 AM–12 PM',fn:(h)=>h>=6&&h<=11},{t:'Mediodía',s:'12–4 PM',fn:(h)=>h>=12&&h<=15},{t:'Tarde',s:'4–8 PM',fn:(h)=>h>=16&&h<=19},{t:'Noche',s:'8 PM–6 AM',fn:(h)=>h>=20||h<=5}];
+          const dayPartsHTML=parts.map((p)=>{
+            const bi=selIdx.filter((i)=>p.fn(Number(d.time[i].slice(11,13)))); if(!bi.length) return `<div class="glass-sub p-2.5 txt-muted">${p.t} · —</div>`;
+            const bt=bi.reduce((x,i)=>x+d.temperature_2m[i],0)/bi.length, br=bi.reduce((x,i)=>x+(d.precipitation[i]||0),0), bc=bi.reduce((x,i)=>x+(d.cloud_cover[i]||0),0)/bi.length;
+            return `<div class="glass-sub p-3 flex items-center justify-between"><div><div class="font-bold">${p.t}</div><div class="text-[10px] txt-muted">${p.s}</div><div class="text-base font-black tabular-nums">${Math.round(fmtT(bt))}°</div></div><div class="text-right"><div class="text-lg">${wxIcon(br,bc,p.t==='Noche')}</div><div class="txt-accent font-bold tabular-nums">${br.toFixed(1)} mm</div></div></div>`;
+          }).join('');
+          const rows7=keys.slice(0,7).map((k)=>{ const di=state.calDaysMap.get(k); return {k, mn:Math.min(...di.map((i)=>d.temperature_2m[i])), mx:Math.max(...di.map((i)=>d.temperature_2m[i])), rn:di.reduce((x,i)=>x+(d.precipitation[i]||0),0), cl:di.reduce((x,i)=>x+(d.cloud_cover[i]||0),0)/di.length}; });
+          const absMn=Math.min(...rows7.map((r)=>r.mn)), absMx=Math.max(...rows7.map((r)=>r.mx)), rng=Math.max(1,absMx-absMn);
+          const bars7HTML=rows7.map((r,ki)=>`<div class="flex items-center gap-2 py-2 border-b border-white/10 last:border-0 tabular-nums"><span class="w-14 font-bold">${ki===0?'Hoy':formatDM(r.k)}</span><span class="w-6 text-center text-base">${wxIcon(r.rn,r.cl)}</span><span class="w-10 text-right txt-accent font-bold">${r.rn>=0.4?r.rn.toFixed(0)+'mm':''}</span><span class="w-7 text-right txt-muted">${Math.round(fmtT(r.mn))}°</span><div class="flex-1 h-2 rounded-full bg-white/10 relative overflow-hidden"><div class="h-full rounded-full absolute" style="left:${(((r.mn-absMn)/rng)*100).toFixed(1)}%;width:${Math.max(14,(((r.mx-r.mn)/rng)*100)).toFixed(1)}%;background:linear-gradient(90deg,#38bdf8,#f59e0b);"></div></div><span class="w-7 font-extrabold">${Math.round(fmtT(r.mx))}°</span></div>`).join('');
+
+          b.innerHTML=`<div class="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
+            ${Object.entries(mMeta).map(([m,o])=>`<button type="button" class="data-badge-3d tr-m py-2 px-2 flex flex-col items-center justify-center gap-0.5 cursor-pointer text-xs font-extrabold transition-transform active:scale-95" data-m="${m}" style="border-color:${state.trendMetric===m?o.col:'rgba(255,255,255,0.18)'};background:${state.trendMetric===m?`color-mix(in srgb,${o.col} 26%,rgba(10,14,26,0.9))`:''};"><span class="text-base leading-none">${o.ico}</span><span style="color:${state.trendMetric===m?o.col:'var(--fg)'};">${o.lbl}</span></button>`).join('')}
+          </div>
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex gap-1.5">${[24,72,168,360].map((h)=>`<button type="button" class="btn-pill tr-h px-3 py-1 text-xs" data-h="${h}" aria-pressed="${state.trendHours===h}">${h<=72?h+'h':(h/24)+'D'}</button>`).join('')}</div>
+            <button id="tr-jump-sheet" type="button" class="btn-pill px-3 py-1 text-xs font-extrabold" style="border-color:${cm.col};color:${cm.col};">${cm.sheetLbl}</button>
+          </div>
+          <!-- SUBMENÚ DETALLADO DE LA MÉTRICA ACTIVA -->
+          <div class="glass-sub p-3.5 space-y-2.5" style="border-color:color-mix(in srgb,${cm.col} 50%,rgba(255,255,255,0.12));">
+            <div class="flex items-center justify-between"><strong class="text-sm" style="color:${cm.col};">${cm.ico} Submenú · ${cm.lbl} (${state.trendHours<=72?state.trendHours+'h':(state.trendHours/24)+'D'})</strong><span class="text-[11px] txt-muted tabular-nums">${formatDMY(state.calSelectedDay)}</span></div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 tabular-nums">${subCards.map(([k,v,sb])=>`<div class="glass p-2.5"><span class="txt-muted block text-[10px]">${k}</span><strong class="text-sm font-black block mt-0.5" style="color:${cm.col};">${v}</strong><span class="txt-muted text-[10px] block">${sb}</span></div>`).join('')}</div>
+            <p class="text-[11px] txt-muted">${subNote}</p>
+          </div>
+          <div id="pop-tr-read" class="text-xs font-bold tabular-nums" style="color:${cm.col};">${formatLongDMY(state.calSelectedDay)} · Curva ${cm.lbl}</div>
+          <div class="w-full relative" style="height:215px;"><canvas id="pop-tr-cv" class="w-full h-full block"></canvas></div>
+          <div class="font-bold pt-1">Calendario 15 Días (${formatDMY(keys[0])} → ${formatDMY(keys[keys.length-1])})</div>
+          <div id="pop-c15" class="grid grid-cols-5 gap-1.5"></div>
+          <div class="font-bold pt-1">Franjas del día · ${formatLongDMY(state.calSelectedDay)}</div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">${dayPartsHTML}</div>
+          <div class="glass-sub p-3.5 space-y-1"><div class="font-bold mb-1">Previsión 7 Días · Rango Térmico</div>${bars7HTML}</div>`;
+          b.querySelectorAll('.tr-m').forEach((bt)=>bt.onclick=()=>{ playTick(560); state.trendMetric=bt.dataset.m; renderSheetContent('trend'); });
+          b.querySelectorAll('.tr-h').forEach((bt)=>bt.onclick=()=>{ playTick(520); state.trendHours=Number(bt.dataset.h); renderSheetContent('trend'); });
+          el('tr-jump-sheet').onclick=()=>openSheet(cm.sheet);
+          const c15=el('pop-c15');
+          keys.forEach((k)=>{
+            const di=state.calDaysMap.get(k), mn=Math.min(...di.map((i)=>d.temperature_2m[i])), mx=Math.max(...di.map((i)=>d.temperature_2m[i])), rn=di.reduce((x,i)=>x+(d.precipitation[i]||0),0), cl=di.reduce((x,i)=>x+(d.cloud_cover[i]||0),0)/di.length;
+            const bt=document.createElement('button'); bt.type='button'; bt.className='glass-sub p-1.5 flex flex-col items-center cursor-pointer text-[11px]';
+            if(k===state.calSelectedDay) bt.style.borderColor='var(--accent)';
+            bt.innerHTML=`<span class="font-bold tabular-nums">${formatDM(k)}</span><span>${wxIcon(rn,cl)}</span><span class="font-extrabold tabular-nums">${Math.round(fmtT(mx))}°/${Math.round(fmtT(mn))}°</span>`;
+            bt.onclick=()=>{ state.calSelectedDay=k; renderSheetContent('trend'); };
+            c15.appendChild(bt);
+          });
+          setTimeout(drawTrendPopup, 30);
+        } else if (id==='radar') {
+          b.innerHTML=`<div class="flex items-center justify-between gap-2">
+            <div class="flex-1 space-y-1"><div class="h-2 rounded-full" style="background:linear-gradient(90deg,#38bdf8,#22c55e,#eab308,#f97316,#ec4899);"></div><div class="flex justify-between text-[10px] txt-muted"><span>Débil</span><span>Moderada</span><span>Fuerte</span></div></div>
+            <a href="https://www.google.com/maps/search/?api=1&query=${state.location.lat.toFixed(6)},${state.location.lon.toFixed(6)}" target="_blank" rel="noopener noreferrer" class="btn-pill px-3 py-1.5 text-xs font-bold">Maps ↗</a>
+          </div>
+          <div class="relative rounded-2xl overflow-hidden border border-white/10" style="height:265px;"><canvas id="pop-rad-cv" class="w-full h-full block"></canvas><div id="pop-rad-lbl" class="absolute top-2.5 left-2.5 glass-sub px-3 py-1 font-bold tabular-nums">Ahora</div></div>
+          <div class="glass-sub p-3 flex items-center gap-3"><button id="pop-rad-play" type="button" class="btn-pill w-9 h-9 font-bold" aria-pressed="true">${state.radarPlaying?'⏸':'▶'}</button><div class="flex-1"><input id="pop-rad-rng" type="range" min="0" max="11" value="${state.radarFrame}" class="w-full accent-sky-400"/><div class="flex justify-between text-[10px] txt-muted"><span>-2 h</span><span>Ahora</span><span>+2 h</span></div></div></div>
+          <div class="grid grid-cols-3 sm:grid-cols-5 gap-1.5">${[['radar','📡 Radar'],['temp','🌡️ Temp'],['wind','💨 Viento'],['clouds','☁️ Nubes'],['pressure','🧭 Presión']].map(([l,ic])=>`<button type="button" class="btn-pill rl-b py-1.5 text-xs" data-l="${l}" aria-pressed="${state.radarLayer===l}">${ic}</button>`).join('')}</div>
+          <div class="font-bold txt-muted pt-1">Estaciones rápidas</div>
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5">${Object.entries(STATIONS).map(([k,st])=>`<button type="button" class="btn-pill rc-b py-2 px-3 text-xs text-left truncate" data-k="${k}" aria-pressed="${st.name===state.location.name}">${st.name.split('·')[0]}</button>`).join('')}</div>`;
+          el('pop-rad-rng').oninput=(e)=>{ state.radarFrame=Number(e.target.value); drawRadarPopup(); };
+          el('pop-rad-play').onclick=()=>{ state.radarPlaying=!state.radarPlaying; el('pop-rad-play').textContent=state.radarPlaying?'⏸':'▶'; };
+          b.querySelectorAll('.rl-b').forEach((bt)=>bt.onclick=()=>{ state.radarLayer=bt.dataset.l; renderSheetContent('radar'); });
+          b.querySelectorAll('.rc-b').forEach((bt)=>bt.onclick=()=>{ state.location={...STATIONS[bt.dataset.k]}; save(); fetchForecast(state.location); renderSheetContent('radar'); });
+          setTimeout(drawRadarPopup, 30);
+        } else if (id==='moon') {
+          const y=state.moonYear, m=state.moonMonth, first=new Date(y,m,1), dim=new Date(y,m+1,0).getDate(), today=formatISODate(new Date());
+          if(!state.moonSelDay||!state.moonSelDay.startsWith(`${y}-${String(m+1).padStart(2,'0')}`)) state.moonSelDay=today.startsWith(`${y}-${String(m+1).padStart(2,'0')}`)?today:`${y}-${String(m+1).padStart(2,'0')}-01`;
+          const [sy,sm,sd]=state.moonSelDay.split('-').map(Number), il=getMoonIllum(new Date(Date.UTC(sy,sm-1,sd,16,0,0))), inf=descMoon(il.phase), tm=getMoonTimesVET(sy,sm-1,sd,state.location.lat,state.location.lon);
+          const targets=[{name:'Luna nueva',t:0},{name:'Cuarto crec.',t:0.25},{name:'Luna llena',t:0.5},{name:'Cuarto meng.',t:0.75}];
+          const majs=[], sU=Date.UTC(y,m,1,4,0,0), eU=Date.UTC(y,m,dim,28,0,0), st=3*3600000; let prev=getMoonIllum(new Date(sU)).phase;
+          for(let t=sU+st;t<=eU;t+=st){ const cur=getMoonIllum(new Date(t)).phase; targets.forEach((tg)=>{ if(tg.t===0?(prev>0.85&&cur<0.15):(prev<tg.t&&cur>=tg.t)){ const dt=new Date(t); majs.push({...tg,date:dt,key:formatISODate(dt)}); } }); prev=cur; }
+          b.innerHTML=`<div class="glass-sub p-4 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div class="flex items-center gap-3">${renderMoonSVG(il.phase,76)}<div><div class="txt-accent font-bold tabular-nums">${formatDMY(state.moonSelDay)}</div><div class="text-lg font-black">${inf.name}</div><div class="txt-muted">${inf.desc}</div></div></div>
+              <a href="https://starwalk.space/es/moon-calendar" target="_blank" rel="noopener noreferrer" class="btn-pill px-3 py-1.5 text-xs font-bold">Star Walk ↗</a>
+            </div>
+            <div class="grid grid-cols-3 gap-2 text-center tabular-nums">
+              <div class="glass p-2.5"><span class="txt-muted block text-[10px]">Salida</span><strong>${tm.rise?formatTime12hVET(tm.rise.date):'—'}</strong><span class="txt-muted block text-[10px]">${tm.rise?`${tm.rise.az.toFixed(0)}° ${degToCard(tm.rise.az)}`:''}</span></div>
+              <div class="glass p-2.5"><span class="txt-muted block text-[10px]">Cénit</span><strong class="txt-accent">${tm.transit?formatTime12hVET(tm.transit.date):'—'}</strong><span class="txt-muted block text-[10px]">${tm.transit?`Alt ${tm.transit.alt.toFixed(0)}°`:''}</span></div>
+              <div class="glass p-2.5"><span class="txt-muted block text-[10px]">Puesta</span><strong>${tm.set?formatTime12hVET(tm.set.date):'—'}</strong><span class="txt-muted block text-[10px]">${tm.set?`${tm.set.az.toFixed(0)}° ${degToCard(tm.set.az)}`:''}</span></div>
+            </div>
+            <div class="grid grid-cols-4 gap-2 text-center tabular-nums">
+              <div class="glass p-2"><span class="txt-muted block text-[10px]">Ilum.</span><strong class="txt-accent">${(il.fraction*100).toFixed(1)}%</strong></div>
+              <div class="glass p-2"><span class="txt-muted block text-[10px]">Edad</span><strong>${il.age.toFixed(1)} d</strong></div>
+              <div class="glass p-2"><span class="txt-muted block text-[10px]">Mag.</span><strong>${il.mag}</strong></div>
+              <div class="glass p-2"><span class="txt-muted block text-[10px]">Dist.</span><strong>${Math.round(il.dist/1000)}k km</strong></div>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">${majs.map((mj)=>`<button type="button" class="glass-sub p-2.5 flex items-center gap-2 text-left cursor-pointer pm-mj" data-k="${mj.key}">${renderMoonSVG(mj.t,28)}<div><div class="font-bold">${mj.name}</div><div class="txt-accent tabular-nums">${formatDM(mj.date)} · ${formatTime12hVET(mj.date)}</div></div></button>`).join('')}</div>
+          <div class="flex items-center justify-between"><strong class="capitalize">${new Intl.DateTimeFormat('es-VE',{month:'long',year:'numeric'}).format(first)}</strong><div class="flex gap-1"><button id="pm-p" type="button" class="btn-pill px-3 py-1">◀</button><button id="pm-t" type="button" class="btn-pill px-3 py-1">Hoy</button><button id="pm-n" type="button" class="btn-pill px-3 py-1">▶</button></div></div>
+          <div class="grid grid-cols-7 gap-1 text-center text-[10px] font-bold txt-muted"><div>L</div><div>M</div><div>X</div><div>J</div><div>V</div><div>S</div><div>D</div></div>
+          <div id="pm-grid" class="grid grid-cols-7 gap-1"></div>`;
+          el('pm-p').onclick=()=>{ state.moonMonth--; if(state.moonMonth<0){state.moonMonth=11;state.moonYear--;} renderSheetContent('moon'); };
+          el('pm-n').onclick=()=>{ state.moonMonth++; if(state.moonMonth>11){state.moonMonth=0;state.moonYear++;} renderSheetContent('moon'); };
+          el('pm-t').onclick=()=>{ const n=new Date(); state.moonYear=n.getFullYear(); state.moonMonth=n.getMonth(); state.moonSelDay=formatISODate(n); renderSheetContent('moon'); };
+          b.querySelectorAll('.pm-mj').forEach((bt)=>bt.onclick=()=>{ state.moonSelDay=bt.dataset.k; renderSheetContent('moon'); });
+          const g=el('pm-grid'); for(let k=0;k<(first.getDay()+6)%7;k++) g.appendChild(document.createElement('div'));
+          for(let day=1;day<=dim;day++){
+            const k=`${y}-${String(m+1).padStart(2,'0')}-${String(day).padStart(2,'0')}`, di=getMoonIllum(new Date(Date.UTC(y,m,day,16,0,0)));
+            const bt=document.createElement('button'); bt.type='button'; bt.className='glass-sub p-1 flex flex-col items-center cursor-pointer text-[10px]';
+            if(k===state.moonSelDay) bt.style.borderColor='var(--accent)';
+            bt.innerHTML=`<span class="font-bold">${String(day).padStart(2,'0')}</span>${renderMoonSVG(di.phase,20)}<span class="txt-muted">${Math.round(di.fraction*100)}%</span>`;
+            bt.onclick=()=>{ state.moonSelDay=k; renderSheetContent('moon'); }; g.appendChild(bt);
+          }
+        } else if (id==='bio') {
+          const today=formatISODate(new Date()); if(!state.bioSelDay) state.bioSelDay=today;
+          const bio=getBioInfo(state.bioSelDay), tp=bio.constellation.type, dIdx=state.calDaysMap.get(state.bioSelDay);
+          const wx=dIdx?{maxT:Math.max(...dIdx.map((i)=>d.temperature_2m[i])),rain:dIdx.reduce((x,i)=>x+(d.precipitation[i]||0),0),maxW:Math.max(...dIdx.map((i)=>d.wind_speed_10m[i]||0))}:null;
+          const vD=[],vN=[],aD=[],aN=[],hD=[],hN=[];
+          if(tp==='FRUTO'){ vD.push('Maíz y caraotas','Tomate y frutales','Cosecha p/ guardar'); vN.push('Hortalizas hoja','Raíces'); }
+          else if(tp==='RAÍZ'){ vD.push('Yuca y tubérculos','Labranza y compost','Corte madera'); vN.push('Flores corte','Aromáticas'); }
+          else if(tp==='FLOR'){ vD.push('Flores y aromáticas','Polinización','Secado medicinal'); vN.push('Riego excesivo','Laboreo fuerte'); }
+          else { vD.push('Hortalizas hoja','Pastos y forrajes','Riego eficiente'); vN.push('Cosecha p/ guardar','Granos secos'); }
+          if(bio.ascending){ vD.push('Injertos','Cosecha aérea'); vN.push('Podas severas'); } else { vD.push('Trasplantes','Podas y abonado'); vN.push('Injertos delicados'); }
+          if(tp==='FLOR'){ aD.push('Revisar colmenas','Airear corrales'); aN.push('Fumigar apiarios'); }
+          else if(tp==='HOJA'){ aD.push('Rotar potreros','Forraje fresco'); aN.push('Abrir colmenas'); }
+          else if(tp==='RAÍZ'){ aD.push('Cascos y minerales','Compost estiércol'); aN.push('Cambio dieta'); }
+          else { aD.push('Cosecha miel (si seco)','Evaluación cría'); aN.push('Arreo en calor'); }
+          aD.push(bio.isWaxing?'Suplementación (Crec.)':'Desparasitación / destete');
+          if(tp==='FRUTO'){ hD.push('Decisiones clave','Frutas e hidratación'); hN.push('Sol 11 AM–3 PM'); }
+          else if(tp==='RAÍZ'){ hD.push('Finanzas e inventario','Mantenimiento'); hN.push('Sobrecarga lumbar'); }
+          else if(tp==='FLOR'){ hD.push('Reuniones y diseño','Pausas aire libre'); hN.push('Encierro'); }
+          else { hD.push('Hidratación constante','Revisión de riego'); hN.push('Ignorar fatiga'); }
+          const als=[]; if(wx?.rain>=10){ vN.unshift(`No foliar (${wx.rain.toFixed(0)}mm)`); als.push(`🌧️ Lluvia ${wx.rain.toFixed(0)} mm`); } if(wx?.maxT>=33){ hD.unshift('Faena 6–10 AM / 4–6 PM'); aN.push('No mover ganado 11 AM–3 PM'); als.push(`☀️ Calor ${Math.round(fmtT(wx.maxT))}${unitT()}`); }
+          const strip15=[]; const base=new Date(); for(let i=0;i<15;i++){ const dt=new Date(base.getTime()+i*DAY_MS), k=formatISODate(dt), bi=getBioInfo(k); strip15.push(`<button type="button" class="glass-sub p-1.5 flex flex-col items-center cursor-pointer text-[10px] pb-d" data-k="${k}" style="${k===state.bioSelDay?'border-color:var(--accent)':''}"><span class="txt-muted tabular-nums">${formatDM(k)}</span><span class="text-sm">${bi.constellation.icon}</span><span class="font-bold">${bi.constellation.type}</span></button>`); }
+          const ch=(arr)=>arr.map((t)=>`<span class="glass px-2.5 py-1 rounded-full">${t}</span>`).join('');
+          b.innerHTML=`<div class="glass-sub p-4 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-3"><span class="text-3xl">${bio.constellation.icon}</span><div><div class="font-black text-base">${tp} · ${bio.constellation.name} (${bio.ascending?'↑ Asc.':'↓ Desc.'})</div><div class="txt-muted tabular-nums">${formatLongDMY(state.bioSelDay)}${wx?` · ${Math.round(fmtT(wx.maxT))}${unitT()} · ${wx.rain.toFixed(1)}mm`:''}</div></div></div>
+              <div class="flex gap-1"><button id="pb-p" type="button" class="btn-pill px-3 py-1">◀</button><button id="pb-n" type="button" class="btn-pill px-3 py-1">▶</button></div>
+            </div>
+            <div class="flex flex-wrap gap-1.5">${(als.length?als:['✓ Clima y cosmos alineados']).map((t)=>`<span class="glass px-2.5 py-1 rounded-full font-bold">${t}</span>`).join('')}</div>
+          </div>
+          <div class="grid grid-cols-5 gap-1.5">${strip15.join('')}</div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <div class="glass-sub p-3.5 space-y-2"><div class="font-extrabold">🌱 Vegetal</div><div class="text-emerald-400 font-bold">✓ Hacer hoy</div><div class="flex flex-wrap gap-1">${ch(vD)}</div><div class="text-rose-400 font-bold pt-1">✕ Evitar</div><div class="flex flex-wrap gap-1">${ch(vN)}</div></div>
+            <div class="glass-sub p-3.5 space-y-2"><div class="font-extrabold">🐄 Animal</div><div class="text-emerald-400 font-bold">✓ Hacer hoy</div><div class="flex flex-wrap gap-1">${ch(aD)}</div><div class="text-rose-400 font-bold pt-1">✕ Evitar</div><div class="flex flex-wrap gap-1">${ch(aN)}</div></div>
+            <div class="glass-sub p-3.5 space-y-2"><div class="font-extrabold">🧑 Humano</div><div class="text-emerald-400 font-bold">✓ Hacer hoy</div><div class="flex flex-wrap gap-1">${ch(hD)}</div><div class="text-rose-400 font-bold pt-1">✕ Evitar</div><div class="flex flex-wrap gap-1">${ch(hN)}</div></div>
+          </div>
+          <div class="glass-sub p-3.5 space-y-2">
+            <div class="flex items-center justify-between"><strong class="text-xs">Preparados 500 · 501 · 508</strong><div class="flex gap-3 font-bold txt-accent"><a href="https://dyyna.bio/es/saber" target="_blank" rel="noopener noreferrer">Dyyna ↗</a><a href="https://sanmiguelbiodinamico.com/calendario-biodinamico" target="_blank" rel="noopener noreferrer">San Miguel ↗</a></div></div>
+            <div class="grid grid-cols-3 gap-2 text-center"><div class="glass p-2.5"><strong>500 Estiércol</strong><div class="${!bio.ascending&&!bio.isNode?'text-emerald-400 font-bold':'txt-muted'}">${!bio.ascending&&!bio.isNode?'Óptimo':'Esperar'}</div></div><div class="glass p-2.5"><strong>501 Sílice</strong><div class="${bio.ascending&&!bio.isNode?'text-emerald-400 font-bold':'txt-muted'}">${bio.ascending&&!bio.isNode?'Óptimo':'Esperar'}</div></div><div class="glass p-2.5"><strong>508 Cola cab.</strong><div class="${bio.isPerigee||(wx&&wx.rain>=5)?'text-emerald-400 font-bold':'txt-muted'}">${bio.isPerigee||(wx&&wx.rain>=5)?'Óptimo':'Preventivo'}</div></div></div>
+          </div>`;
+          const shf=(dt)=>{ const [y,m,dy]=state.bioSelDay.split('-').map(Number), nd=new Date(y,m-1,dy+dt); state.bioSelDay=`${nd.getFullYear()}-${String(nd.getMonth()+1).padStart(2,'0')}-${String(nd.getDate()).padStart(2,'0')}`; renderSheetContent('bio'); };
+          el('pb-p').onclick=()=>shf(-1); el('pb-n').onclick=()=>shf(1);
+          b.querySelectorAll('.pb-d').forEach((bt)=>bt.onclick=()=>{ state.bioSelDay=bt.dataset.k; renderSheetContent('bio'); });
+        } else if (id==='history') {
+          b.innerHTML=`<div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex gap-1.5">${[7,14,30].map((dy)=>`<button type="button" class="btn-pill ph-d px-3 py-1 text-xs" data-d="${dy}" aria-pressed="${state.histDays===dy}">${dy}D</button>`).join('')}</div>
+            <span class="txt-muted tabular-nums">Archivo ERA5 · DD/MM/AAAA</span>
+          </div>
+          <div id="ph-kpis" class="grid grid-cols-2 sm:grid-cols-4 gap-2 tabular-nums"></div>
+          <div class="w-full relative" style="height:220px;"><canvas id="pop-h-cv" class="w-full h-full block"></canvas></div>`;
+          b.querySelectorAll('.ph-d').forEach((bt)=>bt.onclick=()=>{ state.histDays=Number(bt.dataset.d); fetchHistPopup(); });
+          fetchHistPopup();
+        } else if (id==='recap') {
+          let mx=-99, mn=99, r24=0, maxUv=0;
+          for(let i=idx;i<Math.min(idx+24,d.time.length);i++){ mx=Math.max(mx,d.temperature_2m[i]); mn=Math.min(mn,d.temperature_2m[i]); r24+=(d.precipitation[i]||0); maxUv=Math.max(maxUv,Math.min(13,Math.round((d.shortwave_radiation[i]||0)/90))); }
+          const bio=getBioInfo(d.time[idx].slice(0,10));
+          const stO=idx+(state.outfitDay===1?24:0), mxO=Math.max(...d.temperature_2m.slice(stO,stO+24)), rnO=d.precipitation.slice(stO,stO+24).reduce((x,y)=>x+(y||0),0);
+          const outfit=[mxO>=30?'👕 Camiseta ligera':'👕 Ropa fresca', rnO>=3?'🥾 Calzado impermeable':'👟 Calzado transpirable', maxUv>=6?'🧴 Protector solar y gorra':'🕶️ Gafas de sol', rnO>=1.5?'☂️ Paraguas':'💧 Botella de agua'];
+          b.innerHTML=`<div class="grid grid-cols-2 gap-2 tabular-nums">
+            <div class="glass-sub p-3 flex justify-between"><span>🌡️ Máx / Mín</span><strong>${Math.round(fmtT(mx))}° / ${Math.round(fmtT(mn))}°</strong></div>
+            <div class="glass-sub p-3 flex justify-between"><span>🌅 Sol</span><strong>6:22 AM · 6:14 PM</strong></div>
+            <div class="glass-sub p-3 flex justify-between"><span>🌧️ Lluvia 24h</span><strong class="txt-accent">${r24.toFixed(1)} mm</strong></div>
+            <div class="glass-sub p-3 flex justify-between"><span>${bio.constellation.icon} Bio 3R</span><strong>${bio.constellation.type}</strong></div>
+          </div>
+          <div class="glass-sub p-3.5 space-y-2">
+            <div class="flex items-center justify-between"><span class="font-bold">👕 Qué ponerse</span><div class="flex gap-1"><button id="po-0" type="button" class="btn-pill px-2.5 py-0.5 text-[11px]" aria-pressed="${state.outfitDay===0}">Hoy</button><button id="po-1" type="button" class="btn-pill px-2.5 py-0.5 text-[11px]" aria-pressed="${state.outfitDay===1}">Mañana</button></div></div>
+            <div class="flex flex-wrap gap-1.5">${outfit.map((o)=>`<span class="glass px-2.5 py-1 rounded-full font-bold">${o}</span>`).join('')}</div>
+          </div>
+          <div class="flex flex-wrap gap-2"><button id="pop-csv" type="button" class="btn-pill px-4 py-2 text-xs font-bold" aria-pressed="true">⬇ Exportar CSV (72h)</button><button id="pop-copy" type="button" class="btn-pill px-4 py-2 text-xs font-bold">📤 Copiar resumen</button></div>
+          <div class="font-bold txt-accent pt-1">🔔 11 Alertas Inteligentes</div>
+          <div id="pop-alerts" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>`;
+          el('po-0').onclick=()=>{ state.outfitDay=0; renderSheetContent('recap'); };
+          el('po-1').onclick=()=>{ state.outfitDay=1; renderSheetContent('recap'); };
+          el('pop-csv').onclick=()=>{ const lines=['fecha_dmy,hora_12h,temp,lluvia_mm,viento']; for(let i=0;i<72&&i<d.time.length;i++) lines.push(`${formatDMY(d.time[i])},${formatIso12h(d.time[i])},${fmtT(d.temperature_2m[i]).toFixed(1)},${(d.precipitation[i]||0).toFixed(1)},${fmtW(d.wind_speed_10m[i]).toFixed(1)}`); const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([lines.join('\n')],{type:'text/csv'})); a.download=`camoruco_${formatDMY(new Date()).replace(/\//g,'-')}.csv`; a.click(); };
+          el('pop-copy').onclick=async()=>{ try{ await navigator.clipboard.writeText(`Camoruco ${formatDMY(new Date())}: ${Math.round(fmtT(mx))}°/${Math.round(fmtT(mn))}°, Lluvia ${r24.toFixed(1)}mm, Bio ${bio.constellation.type}`); }catch(_){} el('pop-copy').textContent='✓ Copiado'; };
+          const pa=el('pop-alerts');
+          ALERTS_DEF.forEach((al)=>{ const on=!!state.alerts[al.k], r=document.createElement('div'); r.className='glass-sub p-2.5 flex items-center justify-between gap-2'; r.innerHTML=`<span class="truncate">${al.ico} <strong>${al.t}</strong></span><button type="button" role="switch" aria-checked="${on}" class="ew-switch"></button>`; r.querySelector('.ew-switch').onclick=()=>{ state.alerts[al.k]=!state.alerts[al.k]; save(); renderSheetContent('recap'); }; pa.appendChild(r); });
+        }
+        el('sheet-body').scrollTop = 0;
+      }
+
+      // Gráficas dentro de los Pop-ups
+      function drawTrendPopup() {
+        const cv=el('pop-tr-cv'), d=state.data; if(!cv||!d) return;
+        const r=cv.parentElement.getBoundingClientRect(); if(r.width<10) return;
+        const dpr=window.devicePixelRatio||1; cv.width=Math.floor(r.width*dpr); cv.height=Math.floor(r.height*dpr);
+        const ctx=cv.getContext('2d'); ctx.scale(dpr,dpr);
+        const W=r.width, H=r.height, pad={top:16,right:14,bottom:24,left:40}, pW=W-pad.left-pad.right, pH=H-pad.top-pad.bottom;
+        const s=curIdx(d.time), e=Math.min(d.time.length,s+state.trendHours), st=state.trendHours>168?3:state.trendHours>72?2:1, list=[];
+        for(let i=s;i<e;i+=st) list.push(i);
+        const vals=list.map((i)=>state.trendMetric==='temp'?fmtT(d.temperature_2m[i]):state.trendMetric==='rain'?(d.precipitation[i]||0):state.trendMetric==='wind'?fmtW(d.wind_speed_10m[i]||0):state.trendMetric==='uv'?Math.min(13,Math.round((d.shortwave_radiation[i]||0)/90)):state.trendMetric==='aqi'?Math.round((state.aqiData?.european_aqi?.[Math.min(i,119)]??25)*1.9):calcRH(d.temperature_2m[i],d.dewpoint_2m[i]));
+        let minV=state.trendMetric==='temp'?Math.floor(Math.min(...vals)-2):0, maxV=state.trendMetric==='rh'?100:Math.ceil(Math.max(...vals)*1.15); if(maxV<=minV) maxV=minV+5;
+        const xAt=(k)=>pad.left+(k/(list.length-1))*pW, yAt=(v)=>pad.top+pH-((v-minV)/(maxV-minV))*pH;
+        ctx.clearRect(0,0,W,H); ctx.strokeStyle='rgba(255,255,255,0.12)'; ctx.fillStyle='#94a3b8'; ctx.font='600 11px system-ui,sans-serif';
+        for(let t=0;t<=3;t++){ const v=minV+(t/3)*(maxV-minV), y=yAt(v); ctx.beginPath(); ctx.moveTo(pad.left,y); ctx.lineTo(pad.left+pW,y); ctx.stroke(); ctx.textAlign='right'; ctx.fillText(v.toFixed(0),pad.left-6,y+3); }
+        ctx.textAlign='center'; for(let t=0;t<=4;t++){ const k=Math.round((t/4)*(list.length-1)); ctx.fillText(state.trendHours<=24?formatIso12h(d.time[list[k]],true):formatDM(d.time[list[k]]),xAt(k),pad.top+pH+14); }
+        const cols={temp:'#f59e0b',rain:'#38bdf8',wind:'#34d399',uv:'#facc15',aqi:'#2dd4bf',rh:'#a78bfa'};
+        const col=cols[state.trendMetric]||'#38bdf8';
+        const g=ctx.createLinearGradient(0,pad.top,0,pad.top+pH); g.addColorStop(0,col); g.addColorStop(1,'transparent');
+        ctx.save(); ctx.beginPath(); list.forEach((_,k)=>k===0?ctx.moveTo(xAt(k),yAt(vals[k])):ctx.lineTo(xAt(k),yAt(vals[k]))); ctx.lineTo(xAt(list.length-1),pad.top+pH); ctx.lineTo(xAt(0),pad.top+pH); ctx.closePath(); ctx.fillStyle=g; ctx.globalAlpha=0.22; ctx.fill(); ctx.restore();
+        ctx.beginPath(); list.forEach((_,k)=>k===0?ctx.moveTo(xAt(k),yAt(vals[k])):ctx.lineTo(xAt(k),yAt(vals[k])));
+        ctx.strokeStyle=col; ctx.lineWidth=3.2; ctx.lineCap='round'; ctx.stroke();
+      }
+
+      function drawRadarPopup() {
+        const cv=el('pop-rad-cv'); if(!cv) return;
+        const r=cv.parentElement.getBoundingClientRect(); if(r.width<10) return;
+        const dpr=window.devicePixelRatio||1; cv.width=Math.floor(r.width*dpr); cv.height=Math.floor(r.height*dpr);
+        const ctx=cv.getContext('2d'); ctx.scale(dpr,dpr);
+        const W=r.width, H=r.height, cx=W*0.5, cy=H*0.52;
+        ctx.fillStyle='#060a14'; ctx.fillRect(0,0,W,H);
+        ctx.strokeStyle='rgba(56,189,248,0.14)'; for(let rad=40;rad<220;rad+=50){ ctx.beginPath(); ctx.arc(cx,cy,rad,0,Math.PI*2); ctx.stroke(); }
+        ctx.beginPath(); ctx.arc(cx,cy,14+radarPing*130,0,Math.PI*2); ctx.strokeStyle=`rgba(56,189,248,${(1-radarPing)*0.8})`; ctx.lineWidth=2.5; ctx.stroke();
+        const sh=(state.radarFrame-6)*16, col=state.radarLayer==='temp'?'#f97316':state.radarLayer==='wind'?'#34d399':'#38bdf8';
+        [[-55+sh,-24,68,42],[48+sh*0.8,26,56,36]].forEach(([dx,dy,rx,ry])=>{ const g=ctx.createRadialGradient(cx+dx,cy+dy,4,cx+dx,cy+dy,rx); g.addColorStop(0,col); g.addColorStop(1,'transparent'); ctx.save(); ctx.globalAlpha=0.42; ctx.fillStyle=g; ctx.beginPath(); ctx.ellipse(cx+dx,cy+dy,rx,ry,0.2,0,Math.PI*2); ctx.fill(); ctx.restore(); });
+        ctx.beginPath(); ctx.arc(cx,cy,6.5,0,Math.PI*2); ctx.fillStyle='#38bdf8'; ctx.fill(); ctx.strokeStyle='#fff'; ctx.lineWidth=2; ctx.stroke();
+        const mins=(state.radarFrame-6)*20, dt=new Date(Date.now()+mins*60000);
+        if(el('pop-rad-lbl')) el('pop-rad-lbl').textContent=`${mins===0?'Ahora':(mins>0?`+${mins}m`:`${mins}m`)} · ${formatTime12hVET(dt)} VET`;
+      }
+
+      async function fetchHistPopup() {
+        const e=new Date(); e.setDate(e.getDate()-1); const s=new Date(e); s.setDate(s.getDate()-(state.histDays-1));
+        const sIso=formatISODate(s), eIso=formatISODate(e), loc=state.location;
+        let h=null;
+        try { const c=new AbortController(), tm=setTimeout(()=>c.abort(),4000); const res=await fetch(`https://archive-api.open-meteo.com/v1/archive?latitude=${loc.lat.toFixed(4)}&longitude=${loc.lon.toFixed(4)}&start_date=${sIso}&end_date=${eIso}&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,wind_speed_10m_max,shortwave_radiation_sum&timezone=America%2FCaracas`,{signal:c.signal}); clearTimeout(tm); if(res.ok){ const j=await res.json(); if(j?.daily?.time?.length) h=j.daily; } } catch(_){}
+        if (!h) { h={time:[],temperature_2m_max:[],temperature_2m_min:[],precipitation_sum:[],wind_speed_10m_max:[],shortwave_radiation_sum:[]}; for(let i=0;i<state.histDays;i++){ const d=new Date(s.getTime()+i*DAY_MS); h.time.push(formatISODate(d)); h.temperature_2m_max.push(+(32.5+Math.sin(i*0.6)*1.8).toFixed(1)); h.temperature_2m_min.push(+(23.4+Math.cos(i*0.5)*1.2).toFixed(1)); h.precipitation_sum.push(+(Math.sin(i*1.1)>0?Math.sin(i*1.1)*14:0).toFixed(1)); h.wind_speed_10m_max.push(+(18+Math.abs(Math.sin(i))*9).toFixed(1)); h.shortwave_radiation_sum.push(17.2); } }
+        state.histData=h;
+        const rS=h.precipitation_sum.reduce((a,b)=>a+(b||0),0), mx=Math.max(...h.temperature_2m_max), mn=Math.min(...h.temperature_2m_min), mW=Math.max(...h.wind_speed_10m_max);
+        if(el('ph-kpis')) el('ph-kpis').innerHTML=`<div class="glass-sub p-2.5"><span class="txt-muted block">Agua</span><strong class="txt-accent">${rS.toFixed(1)} mm</strong></div><div class="glass-sub p-2.5"><span class="txt-muted block">Máx / Mín</span><strong>${Math.round(fmtT(mx))}°/${Math.round(fmtT(mn))}°</strong></div><div class="glass-sub p-2.5"><span class="txt-muted block">Viento</span><strong>${fmtW(mW).toFixed(0)} ${unitW()}</strong></div><div class="glass-sub p-2.5"><span class="txt-muted block">Rango</span><strong>${formatDM(sIso)}–${formatDM(eIso)}</strong></div>`;
+        const cv=el('pop-h-cv'); if(!cv) return;
+        const r=cv.parentElement.getBoundingClientRect(); if(r.width<10) return;
+        const dpr=window.devicePixelRatio||1; cv.width=Math.floor(r.width*dpr); cv.height=Math.floor(r.height*dpr);
+        const ctx=cv.getContext('2d'); ctx.scale(dpr,dpr);
+        const W=r.width, H=r.height, pad={top:14,right:14,bottom:22,left:34}, pW=W-pad.left-pad.right, pH=H-pad.top-pad.bottom, n=h.time.length;
+        const tMax=h.temperature_2m_max.map(fmtT), tMin=h.temperature_2m_min.map(fmtT), lo=Math.floor(Math.min(...tMin)-2), hi=Math.ceil(Math.max(...tMax)+2), mxR=Math.max(10,Math.max(...h.precipitation_sum)*1.2);
+        const xA=(i)=>pad.left+(i/(n-1))*pW, yT=(v)=>pad.top+pH-((v-lo)/(hi-lo))*pH, yR=(v)=>pad.top+pH-(v/mxR)*pH;
+        ctx.clearRect(0,0,W,H);
+        const bw=Math.max(5,(pW/n)*0.55); for(let i=0;i<n;i++) if(h.precipitation_sum[i]>0){ ctx.fillStyle='rgba(56,189,248,0.35)'; ctx.fillRect(xA(i)-bw/2,yR(h.precipitation_sum[i]),bw,pad.top+pH-yR(h.precipitation_sum[i])); }
+        [[tMax,'#f59e0b'],[tMin,'#34d399']].forEach(([arr,c])=>{ ctx.beginPath(); arr.forEach((v,i)=>i===0?ctx.moveTo(xA(i),yT(v)):ctx.lineTo(xA(i),yT(v))); ctx.strokeStyle=c; ctx.lineWidth=2.8; ctx.stroke(); });
+      }
+
+      // Pop-ups de Ciudad y Ajustes Breezy
+      function openUtilityPopup(kind) {
+        state.activeSheetIdx = -1;
+        el('sheet-prev').style.display = 'none'; el('sheet-next').style.display = 'none';
+        const b = el('sheet-body');
+        if (kind === 'city') {
+          el('sheet-ico').textContent = '📍'; el('sheet-title').textContent = 'Estaciones y GPS'; el('sheet-sub').textContent = 'Selecciona ubicación';
+          b.innerHTML = Object.entries(STATIONS).map(([k,st])=>`<button type="button" class="glass-sub w-full p-3.5 flex justify-between items-center text-left cursor-pointer u-cty" data-k="${k}"><div><div class="font-bold text-sm">${st.name}</div><div class="txt-muted">${st.sub}</div></div><span class="txt-accent font-bold">Elegir ›</span></button>`).join('')
+            + `<button type="button" id="u-gps" class="btn-pill w-full py-2.5 text-xs font-bold" aria-pressed="true">📡 Usar mi GPS actual</button>`;
+          b.querySelectorAll('.u-cty').forEach((bt)=>bt.onclick=()=>{ state.location={...STATIONS[bt.dataset.k]}; save(); el('sheet-dialog').close(); fetchForecast(state.location); });
+          el('u-gps').onclick=()=>{ if(navigator.geolocation) navigator.geolocation.getCurrentPosition((p)=>{ state.location={name:'Mi GPS',sub:`${p.coords.latitude.toFixed(4)}, ${p.coords.longitude.toFixed(4)}`,lat:p.coords.latitude,lon:p.coords.longitude,baseTemp:28,rainBias:0.9,windBase:11}; save(); el('sheet-dialog').close(); fetchForecast(state.location); }); };
+        } else {
+          el('sheet-ico').textContent = '⚙️'; el('sheet-title').textContent = 'Ajustes y Desarrollador Breezy'; el('sheet-sub').textContent = 'Estilos, cielo vivo y modelos';
+          const themes=[['auto','Breezy Auto'],['eclipse','Eclipse'],['apple_light','Apple Claro'],['emerald','Esmeralda'],['terracotta','Terracota'],['oled','OLED Negro']];
+          const skies=[['auto','Real'],['sun','☀️ Sol'],['rain','🌧️ Lluvia'],['storm','⛈️ Tormenta'],['night','🌌 Noche']];
+          b.innerHTML=`<div class="font-bold txt-muted">Tema visual</div><div class="grid grid-cols-3 gap-1.5">${themes.map(([id,lb])=>`<button type="button" class="btn-pill u-th py-2 text-xs" data-th="${id}" aria-pressed="${state.theme===id}">${lb}</button>`).join('')}</div>
+            <div class="font-bold txt-muted pt-1">Simulador de cielo</div><div class="grid grid-cols-3 gap-1.5">${skies.map(([id,lb])=>`<button type="button" class="btn-pill u-sk py-2 text-xs" data-sk="${id}" aria-pressed="${state.skyOverride===id}">${lb}</button>`).join('')}</div>
+            <div class="glass-sub p-3.5 space-y-2">
+              <label class="flex justify-between cursor-pointer"><span>Cielo animado</span><input id="u-sky" type="checkbox" ${state.animSky?'checked':''}/></label>
+              <label class="flex justify-between cursor-pointer"><span>Parallax / gravedad</span><input id="u-par" type="checkbox" ${state.parallax?'checked':''}/></label>
+              <label class="flex justify-between items-center"><span>Modelo</span><select id="u-src" class="glass-sub px-2 py-1 text-xs"><option value="wn3" ${state.source==='wn3'?'selected':''}>WeatherNext 3</option><option value="best_match" ${state.source==='best_match'?'selected':''}>Open-Meteo</option><option value="ecmwf_ifs025" ${state.source==='ecmwf_ifs025'?'selected':''}>ECMWF IFS</option><option value="gfs_seamless" ${state.source==='gfs_seamless'?'selected':''}>NOAA GFS</option></select></label>
+            </div>
+            <div class="glass-sub p-3 font-mono text-[11px]">WX: ${state.diag.wx} (${state.diag.ms}ms) · AQI: ${state.diag.aqi}</div>`;
+          b.querySelectorAll('.u-th').forEach((bt)=>bt.onclick=()=>{ state.theme=bt.dataset.th; document.body.setAttribute('data-theme',state.theme); save(); openUtilityPopup('dev'); });
+          b.querySelectorAll('.u-sk').forEach((bt)=>bt.onclick=()=>{ state.skyOverride=bt.dataset.sk; openUtilityPopup('dev'); });
+          el('u-sky').onchange=(e)=>{ state.animSky=e.target.checked; save(); };
+          el('u-par').onchange=(e)=>{ state.parallax=e.target.checked; save(); };
+          el('u-src').onchange=(e)=>{ state.source=e.target.value; save(); fetchForecast(state.location); };
+        }
+        el('sheet-dialog').showModal();
+      }
+
+      // Eventos
+      buildStoryBars();
+      el('summary-hero-box').addEventListener('click', () => openSheet(11));
+      el('sheet-close').addEventListener('click', () => { el('sheet-dialog').close(); state.activeSheetIdx = -1; syncStoryBars(); });
+      el('sheet-prev').addEventListener('click', () => openSheet(state.activeSheetIdx - 1));
+      el('sheet-next').addEventListener('click', () => openSheet(state.activeSheetIdx + 1));
+      el('btn-city').addEventListener('click', (e) => { e.stopPropagation(); openUtilityPopup('city'); });
+      el('btn-dev').addEventListener('click', (e) => { e.stopPropagation(); openUtilityPopup('dev'); });
+      el('btn-refresh').addEventListener('click', (e) => { e.stopPropagation(); playTick(680); fetchForecast(state.location); });
+      el('btn-unit').addEventListener('click', (e) => { e.stopPropagation(); state.units.temp = state.units.temp==='c'?'f':'c'; el('btn-unit').textContent = unitT(); save(); renderHub(); });
+      el('btn-fx').addEventListener('click', (e) => { e.stopPropagation(); state.fxOn = !state.fxOn; el('btn-fx').setAttribute('aria-pressed', String(state.fxOn)); document.body.classList.toggle('reduce-motion', !state.fxOn); save(); });
+
+      setInterval(() => { if (state.radarPlaying && el('sheet-dialog').open && SHEETS[state.activeSheetIdx]?.id === 'radar') { state.radarFrame = (state.radarFrame + 1) % 12; const r = el('pop-rad-rng'); if (r) r.value = state.radarFrame; } }, 700);
+
+      document.body.setAttribute('data-theme', state.theme);
+      document.body.classList.toggle('reduce-motion', !state.fxOn);
+      el('btn-fx').setAttribute('aria-pressed', String(state.fxOn));
+      el('btn-unit').textContent = unitT();
+      fetchForecast(state.location);
+    })();
+  </script>
+</body>
+</html>
