@@ -1416,7 +1416,10 @@
         }
         const ai = a ? Math.min(idx, (a.european_aqi?.length || 1) - 1) : 0;
         const eaqi = Math.round(a?.european_aqi?.[ai] ?? 25), aI = aqiInfo(eaqi);
-        const todayKey = d.time[idx].slice(0, 10), bio = getBioInfo(todayKey), mTimes = getMoonTimes(todayKey, loc.lat, loc.lon);
+        const todayKey = d.time[idx].slice(0, 10), bio = getBioInfo(todayKey);
+        const [ty, tmo, tdd] = todayKey.split('-').map(Number);
+        let mTimes = {};
+        try { mTimes = getMoonTimesVET(ty, tmo - 1, tdd, loc.lat, loc.lon) || {}; } catch (_) { mTimes = {}; }
         const days3 = Array.from(state.calDaysMap.entries()).slice(0, 3).map(([k, idxs]) => ({
           fecha: formatDMY(k),
           max_c: Math.round(Math.max(...idxs.map((j) => d.temperature_2m[j]))),
@@ -1529,7 +1532,9 @@ REGLAS ESTRICTAS:
         playTick(720);
         appendMateoMsg('user', escHtml(text));
         const loader = appendMateoMsg('bot', `<div class="flex items-center gap-2.5"><span class="mateo-dot"></span><span class="mateo-dot"></span><span class="mateo-dot"></span><span class="text-xs txt-muted font-bold">Mateo analiza Camoruco, Sol, Luna y clima espacial…</span></div>`);
-        const ctxJson = buildMateoContextJSON();
+        let ctxJson;
+        try { ctxJson = buildMateoContextJSON(); }
+        catch (err) { console.warn('Mateo ctx', err); ctxJson = { ubicacion: { nombre: state.location.name, fecha_local: formatDMY(new Date()), hora_local_vet: formatTime12hVET(new Date()) }, estado: 'parcial' }; }
 
         try {
           if (!mateoState.apiKey && !mateoState.proxyUrl) {
@@ -1591,13 +1596,17 @@ REGLAS ESTRICTAS:
 
       // Eventos de Mateo · Clima Bot
       el('mateo-fab').addEventListener('click', () => {
-        playTick(780);
-        updateMateoSpaceStrip();
+        try { playTick(780); } catch (_) {}
         el('mateo-key-input').value = mateoState.apiKey;
         el('mateo-proxy-input').value = mateoState.proxyUrl;
         el('mateo-web-toggle').checked = mateoState.webSearch;
-        initMateoWelcome();
-        el('mateo-dialog').showModal();
+        if (!el('mateo-dialog').open) el('mateo-dialog').showModal();
+        try { updateMateoSpaceStrip(); } catch (err) { console.warn('Mateo strip', err); }
+        try { initMateoWelcome(); } catch (err) {
+          console.warn('Mateo welcome', err);
+          if (!el('mateo-msgs').children.length) appendMateoMsg('bot', fmtBotMd('¡Hola! Soy **Mateo · Clima Bot** 🤖✨ Estoy sincronizando los sensores de Camoruco. Pregúntame lo que quieras.'));
+        }
+        setTimeout(() => el('mateo-input')?.focus(), 120);
       });
       el('mateo-close-btn').addEventListener('click', () => el('mateo-dialog').close());
       el('mateo-cfg-btn').addEventListener('click', () => el('mateo-cfg-panel').classList.toggle('hidden'));
