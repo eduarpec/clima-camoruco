@@ -179,6 +179,69 @@
     .dmy-wrap { position: relative; display: inline-flex; align-items: center; }
     .dmy-native { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
     body.reduce-motion * { animation: none !important; transition-duration: 0.01ms !important; }
+
+    /* ==================== MATEO CLIMA BOT (ORBE FLOTANTE + CHAT GLASS) ==================== */
+    @keyframes mateoFloat { 0%, 100% { transform: translateY(0px) scale(1); } 50% { transform: translateY(-5px) scale(1.03); } }
+    @keyframes mateoHalo { 0%, 100% { transform: scale(0.95); opacity: 0.45; } 50% { transform: scale(1.22); opacity: 0.85; } }
+    @keyframes mateoOrbit { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    @keyframes mateoBlink { 0%, 92%, 100% { transform: scaleY(1); } 96% { transform: scaleY(0.12); } }
+    @keyframes mateoDot { 0%, 80%, 100% { transform: translateY(0); opacity: 0.35; } 40% { transform: translateY(-5px); opacity: 1; } }
+
+    #mateo-fab {
+      position: fixed;
+      right: max(14px, env(safe-area-inset-right));
+      bottom: max(14px, env(safe-area-inset-bottom));
+      z-index: 45;
+      width: 60px; height: 60px;
+      border-radius: 9999px;
+      border: 2px solid rgba(56, 189, 248, 0.72);
+      background: radial-gradient(circle at 30% 25%, #38bdf8, #1d4ed8 58%, #090d1f 100%);
+      box-shadow: 0 0 24px rgba(56, 189, 248, 0.55), 0 10px 26px -6px rgba(0, 0, 0, 0.85), inset 0 2px 6px rgba(255,255,255,0.45);
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer;
+      animation: mateoFloat 3.6s ease-in-out infinite;
+      transition: transform 0.18s cubic-bezier(0.22, 1.35, 0.36, 1), box-shadow 0.2s ease;
+    }
+    @media (min-width: 640px) { #mateo-fab { width: 66px; height: 66px; right: 22px; bottom: 22px; } }
+    #mateo-fab::before {
+      content: ''; position: absolute; inset: -6px; border-radius: 9999px;
+      background: radial-gradient(circle, rgba(56, 189, 248, 0.45), rgba(129, 140, 248, 0.25) 55%, transparent 72%);
+      animation: mateoHalo 2.8s ease-in-out infinite;
+      pointer-events: none; z-index: -1;
+    }
+    #mateo-fab:hover { box-shadow: 0 0 34px rgba(56, 189, 248, 0.82), 0 14px 30px -6px rgba(0,0,0,0.9), inset 0 2px 8px rgba(255,255,255,0.55); }
+    #mateo-fab:active { transform: scale(0.91); }
+    .mateo-orbit-ring { transform-origin: 32px 32px; animation: mateoOrbit 9s linear infinite; }
+    .mateo-eyes { transform-origin: 32px 33px; animation: mateoBlink 4.6s ease-in-out infinite; }
+    .mateo-chip {
+      white-space: nowrap; flex-shrink: 0;
+      background: var(--glass-strong); border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 9999px; padding: 6px 12px; font-size: 12px; font-weight: 700;
+      color: var(--fg); cursor: pointer;
+      transition: transform 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+    }
+    .mateo-chip:hover { border-color: var(--accent); background: rgba(56, 189, 248, 0.16); }
+    .mateo-chip:active { transform: scale(0.95); }
+    .mateo-bubble-user {
+      align-self: flex-end; max-width: 86%;
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.26), rgba(99, 102, 241, 0.28));
+      border: 1px solid rgba(56, 189, 248, 0.42);
+      border-radius: 18px 18px 4px 18px;
+      padding: 10px 14px; font-size: 0.92rem; line-height: 1.45;
+    }
+    .mateo-bubble-bot {
+      align-self: flex-start; max-width: 92%;
+      background: var(--glass-strong);
+      border: 1px solid var(--glass-border);
+      border-radius: 18px 18px 18px 4px;
+      padding: 12px 14px; font-size: 0.92rem; line-height: 1.5;
+    }
+    .mateo-bubble-bot strong { color: var(--accent); }
+    .mateo-dot { display: inline-block; width: 7px; height: 7px; border-radius: 9999px; background: var(--accent); animation: mateoDot 1.2s infinite; }
+    .mateo-dot:nth-child(2) { animation-delay: 0.18s; }
+    .mateo-dot:nth-child(3) { animation-delay: 0.36s; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
   </style>
 </head>
 <body class="antialiased" data-theme="auto">
@@ -255,6 +318,123 @@
       </div>
     </div>
     <div id="sheet-body" class="p-4 sm:p-6 overflow-y-auto space-y-4 flex-1"></div>
+  </dialog>
+
+  <!-- ==================== BOTÓN FLOTANTE REDONDO ANIMADO: MATEO CLIMA BOT ==================== -->
+  <button id="mateo-fab" type="button" aria-label="Abrir Mateo Clima Bot" title="Mateo · Clima Bot IA">
+    <svg viewBox="0 0 64 64" class="w-12 h-12 sm:w-14 sm:h-14" aria-hidden="true">
+      <defs>
+        <radialGradient id="mateoOrb" cx="35%" cy="30%" r="68%">
+          <stop offset="0%" stop-color="#e0f2fe"/>
+          <stop offset="38%" stop-color="#38bdf8"/>
+          <stop offset="100%" stop-color="#312e81"/>
+        </radialGradient>
+      </defs>
+      <!-- Órbita atmosférica giratoria -->
+      <g class="mateo-orbit-ring">
+        <ellipse cx="32" cy="32" rx="26" ry="11" fill="none" stroke="rgba(224,242,254,0.55)" stroke-width="1.6" stroke-dasharray="5 4" transform="rotate(-24 32 32)"/>
+        <circle cx="53" cy="21" r="3.2" fill="#fbbf24"/>
+        <circle cx="12" cy="43" r="2.4" fill="#c084fc"/>
+      </g>
+      <!-- Cabeza orbe de Mateo -->
+      <circle cx="32" cy="33" r="17" fill="url(#mateoOrb)" stroke="rgba(255,255,255,0.65)" stroke-width="1.5"/>
+      <!-- Visor oscuro -->
+      <rect x="20" y="26" width="24" height="14" rx="7" fill="#070d1f" stroke="rgba(56,189,248,0.6)" stroke-width="1.2"/>
+      <!-- Ojos brillantes con parpadeo -->
+      <g class="mateo-eyes">
+        <circle cx="27" cy="33" r="2.7" fill="#38bdf8"/>
+        <circle cx="37" cy="33" r="2.7" fill="#38bdf8"/>
+        <circle cx="27.8" cy="32.2" r="0.9" fill="#ffffff"/>
+        <circle cx="37.8" cy="32.2" r="0.9" fill="#ffffff"/>
+      </g>
+      <!-- Sonrisa suave -->
+      <path d="M29 37.2 Q32 39.4 35 37.2" fill="none" stroke="#34d399" stroke-width="1.4" stroke-linecap="round"/>
+      <!-- Antena climática -->
+      <line x1="32" y1="16" x2="32" y2="10" stroke="#e0f2fe" stroke-width="1.8" stroke-linecap="round"/>
+      <circle cx="32" cy="9" r="2.8" fill="#fbbf24"/>
+    </svg>
+  </button>
+
+  <!-- ==================== MODAL GLASSMORPHISM DE MATEO CLIMA BOT ==================== -->
+  <dialog id="mateo-dialog" closedby="any" class="sheet-popup">
+    <!-- Encabezado -->
+    <div class="flex items-center justify-between gap-2 px-4 sm:px-6 py-3.5 border-b border-white/12 shrink-0">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-11 h-11 rounded-full flex items-center justify-center shrink-0" style="background:radial-gradient(circle at 30% 25%,#38bdf8,#1d4ed8 60%,#090d1f);border:1.5px solid rgba(56,189,248,0.7);box-shadow:0 0 16px rgba(56,189,248,0.45);">
+          <svg viewBox="0 0 64 64" class="w-9 h-9" aria-hidden="true">
+            <rect x="16" y="22" width="32" height="18" rx="9" fill="#070d1f" stroke="#38bdf8" stroke-width="1.8"/>
+            <g class="mateo-eyes">
+              <circle cx="26" cy="31" r="3.4" fill="#38bdf8"/>
+              <circle cx="38" cy="31" r="3.4" fill="#38bdf8"/>
+            </g>
+            <path d="M28 36 Q32 39 36 36" fill="none" stroke="#34d399" stroke-width="1.8" stroke-linecap="round"/>
+            <circle cx="32" cy="11" r="3.2" fill="#fbbf24"/>
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <h2 class="text-base sm:text-xl font-black truncate leading-tight">Mateo · Clima Bot</h2>
+            <span id="mateo-mode-badge" class="glass-sub px-2 py-0.5 text-[10px] font-extrabold txt-accent shrink-0">Datos en Vivo</span>
+          </div>
+          <p id="mateo-sub" class="text-[11px] txt-muted truncate tabular-nums">Camoruco · Tierra, Sol, Luna y Clima Espacial</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button id="mateo-cfg-btn" type="button" class="btn-pill px-2.5 h-9 flex items-center justify-center text-xs font-extrabold gap-1" title="Configurar API Key gratuita de Gemini">🔑 <span class="hidden sm:inline">Gemini</span></button>
+        <button id="mateo-clear-btn" type="button" class="btn-pill w-9 h-9 flex items-center justify-center text-sm" title="Limpiar conversación">🗑️</button>
+        <button id="mateo-close-btn" type="button" class="btn-pill w-9 h-9 flex items-center justify-center text-sm font-extrabold" aria-label="Cerrar Mateo">✕</button>
+      </div>
+    </div>
+
+    <!-- Barra viva de Clima Espacial y Astronomía (NOAA + Open-Meteo) -->
+    <div id="mateo-space-strip" class="px-4 sm:px-6 py-2 border-b border-white/10 flex items-center gap-2 overflow-x-auto no-scrollbar text-[11px] font-bold tabular-nums shrink-0">
+      <span class="glass-sub px-2 py-1 shrink-0">☀️ Sol: <strong id="ms-sun" class="text-amber-400">--</strong></span>
+      <span class="glass-sub px-2 py-1 shrink-0">🧲 Kp: <strong id="ms-kp" class="text-emerald-400">--</strong></span>
+      <span class="glass-sub px-2 py-1 shrink-0">⚡ GOES: <strong id="ms-goes" class="text-sky-400">--</strong></span>
+      <span class="glass-sub px-2 py-1 shrink-0">🌙 Luna: <strong id="ms-moon" class="text-purple-400">--</strong></span>
+      <span class="glass-sub px-2 py-1 shrink-0">📡 NOAA: <strong id="ms-scales" class="txt-accent">G0·S0·R0</strong></span>
+    </div>
+
+    <!-- Panel seguro de configuración API Key gratuita (solo localStorage) -->
+    <div id="mateo-cfg-panel" class="hidden px-4 sm:px-6 py-3 border-b border-white/12 bg-black/25 space-y-2.5 text-xs shrink-0">
+      <div class="flex items-center justify-between gap-2">
+        <strong class="txt-accent">🔑 Conexión gratuita Gemini 2.5 Flash ($0.00 USD)</strong>
+        <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" class="underline txt-accent font-bold">Obtener clave gratis ↗</a>
+      </div>
+      <p class="txt-muted leading-snug">Tu clave se guarda <strong>únicamente en tu navegador</strong> (localStorage), nunca en GitHub. Sin clave, Mateo usa su motor local con todos tus datos en vivo.</p>
+      <div class="flex flex-col sm:flex-row gap-2">
+        <input id="mateo-key-input" type="password" autocomplete="off" placeholder="Pega tu API Key de Google AI Studio (AIza...)" class="flex-1 glass-sub px-3 py-2 text-xs text-[var(--fg)] outline-none focus:border-[var(--accent)]" />
+        <input id="mateo-proxy-input" type="url" autocomplete="off" placeholder="Proxy serverless opcional (Cloudflare Worker URL)" class="sm:w-64 glass-sub px-3 py-2 text-xs text-[var(--fg)] outline-none focus:border-[var(--accent)]" />
+      </div>
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <label class="inline-flex items-center gap-2 cursor-pointer font-bold">
+          <input id="mateo-web-toggle" type="checkbox" checked />
+          <span>🌐 Activar Búsqueda Web (Google Search Grounding)</span>
+        </label>
+        <div class="flex gap-2">
+          <button id="mateo-key-del" type="button" class="btn-pill px-3 py-1.5 text-xs font-bold">Borrar clave</button>
+          <button id="mateo-key-save" type="button" class="btn-pill px-3.5 py-1.5 text-xs font-extrabold" aria-pressed="true">Guardar y conectar</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Chips de preguntas rápidas -->
+    <div id="mateo-chips" class="px-4 sm:px-6 py-2.5 flex items-center gap-2 overflow-x-auto no-scrollbar border-b border-white/10 shrink-0">
+      <button type="button" class="mateo-chip" data-q="¿Qué significan los números de hoy en Camoruco?">📊 ¿Qué significan los números de hoy?</button>
+      <button type="button" class="mateo-chip" data-q="¿Cómo influyen el Sol, la actividad geomagnética Kp y la Luna hoy?">☀️🌙 ¿Cómo influyen el Sol y la Luna hoy?</button>
+      <button type="button" class="mateo-chip" data-q="Dame consejos prácticos para salir hoy: ropa, protección UV, hidratación y mejor horario.">🧭 Dame consejos para salir</button>
+      <button type="button" class="mateo-chip" data-q="¿Cómo está el clima espacial hoy (índice Kp, rayos X GOES y escalas NOAA) y qué efectos tiene?">🛸 Clima espacial (Kp y Sol)</button>
+      <button type="button" class="mateo-chip" data-q="Según la fase lunar, constelación y clima actual, ¿qué recomiendas hoy para siembra, animales y descanso humano (Bio 3R)?">🌱 Consejos Bio 3R hoy</button>
+    </div>
+
+    <!-- Área de conversación -->
+    <div id="mateo-msgs" class="flex-1 min-h-0 overflow-y-auto px-4 sm:px-6 py-4 flex flex-col gap-3"></div>
+
+    <!-- Barra de entrada -->
+    <form id="mateo-form" class="px-4 sm:px-6 py-3 border-t border-white/12 flex items-center gap-2 shrink-0">
+      <input id="mateo-input" type="text" autocomplete="off" placeholder="Pregúntale a Mateo sobre el clima, Sol, Luna o consejos..." class="flex-1 glass-sub px-4 py-2.5 text-sm text-[var(--fg)] outline-none focus:border-[var(--accent)]" />
+      <button id="mateo-send" type="submit" class="btn-pill px-4 h-11 flex items-center justify-center text-sm font-black shrink-0" aria-pressed="true" aria-label="Enviar mensaje">➤</button>
+    </form>
   </dialog>
 
   <script>
@@ -334,7 +514,8 @@
         activeSky: 'sun',
         lastSync: 0,
         isFetching: false,
-        diag: { wx: '—', aqi: '—', hist: '—', ms: 0 }
+        space: { sunrise: '6:22 AM', sunset: '6:14 PM', daylight: '11h 52m', uvMax: 9, kp: null, kpLabel: 'Cargando', scaleG: 'G0', scaleS: 'S0', scaleR: 'R0', flare: '—' },
+        diag: { wx: '—', aqi: '—', hist: '—', space: '—', ms: 0 }
       };
 
       const save = () => {
@@ -545,10 +726,60 @@
         return null;
       }
 
+      async function fetchSpaceAndAstro(loc) {
+        const getJ = async (url, ms = 8000) => {
+          const c = new AbortController(), tm = setTimeout(() => c.abort(), ms);
+          try { const r = await fetch(url, { signal: c.signal, cache: 'no-store' }); clearTimeout(tm); return r.ok ? await r.json() : null; }
+          catch (_) { clearTimeout(tm); return null; }
+        };
+        const [astro, kpArr, scales, xrays] = await Promise.all([
+          getJ(`https://api.open-meteo.com/v1/forecast?latitude=${loc.lat.toFixed(4)}&longitude=${loc.lon.toFixed(4)}&daily=sunrise,sunset,daylight_duration,uv_index_max&timezone=America%2FCaracas&forecast_days=2`),
+          getJ('https://services.swpc.noaa.gov/json/planetary_k_index_1m.json'),
+          getJ('https://services.swpc.noaa.gov/products/noaa-scales.json'),
+          getJ('https://services.swpc.noaa.gov/json/goes/primary/xrays-6-hour.json')
+        ]);
+        let liveCnt = 0;
+        if (astro?.daily?.sunrise?.[0]) {
+          liveCnt++;
+          state.space.sunrise = formatIso12h(astro.daily.sunrise[0]);
+          state.space.sunset = formatIso12h(astro.daily.sunset[0]);
+          const sec = Number(astro.daily.daylight_duration?.[0] || 42720);
+          const hh = Math.floor(sec / 3600), mm = Math.round((sec % 3600) / 60);
+          state.space.daylight = `${hh}h ${String(mm).padStart(2, '0')}m`;
+          if (astro.daily.uv_index_max?.[0] != null) state.space.uvMax = Math.round(astro.daily.uv_index_max[0]);
+        }
+        if (Array.isArray(kpArr) && kpArr.length) {
+          liveCnt++;
+          const last = kpArr[kpArr.length - 1];
+          const kv = Number(last.estimated_kp ?? last.kp_index ?? 1);
+          state.space.kp = +kv.toFixed(2);
+          state.space.kpLabel = kv >= 7 ? 'Tormenta severa' : kv >= 5 ? 'Tormenta geomagnética' : kv >= 4 ? 'Activo' : 'Tranquilo';
+        }
+        if (scales?.['0']) {
+          liveCnt++;
+          const s0 = scales['0'];
+          state.space.scaleG = `G${s0.G?.Scale ?? 0}`;
+          state.space.scaleS = `S${s0.S?.Scale ?? 0}`;
+          state.space.scaleR = `R${s0.R?.Scale ?? 0}`;
+        }
+        if (Array.isArray(xrays) && xrays.length) {
+          liveCnt++;
+          const longBand = xrays.filter((x) => x.energy === '0.1-0.8nm' && x.flux > 0);
+          const fx = (longBand[longBand.length - 1] || xrays[xrays.length - 1])?.flux || 0;
+          if (fx >= 1e-4) state.space.flare = `X${(fx / 1e-4).toFixed(1)}`;
+          else if (fx >= 1e-5) state.space.flare = `M${(fx / 1e-5).toFixed(1)}`;
+          else if (fx >= 1e-6) state.space.flare = `C${(fx / 1e-6).toFixed(1)}`;
+          else if (fx >= 1e-7) state.space.flare = `B${(fx / 1e-7).toFixed(1)}`;
+          else state.space.flare = `A${Math.max(1, (fx / 1e-8)).toFixed(1)}`;
+        }
+        state.diag.space = liveCnt > 0 ? `NOAA ${liveCnt}/4` : 'LOCAL';
+        if (typeof updateMateoSpaceStrip === 'function') updateMateoSpaceStrip();
+      }
+
       async function fetchForecast(loc) {
         if (state.isFetching) return;
         state.isFetching = true;
-        const t0=performance.now(); el('status-dot').className='w-2.5 h-2.5 rounded-full bg-amber-400 shrink-0'; fetchAQI(loc);
+        const t0=performance.now(); el('status-dot').className='w-2.5 h-2.5 rounded-full bg-amber-400 shrink-0'; fetchAQI(loc); fetchSpaceAndAstro(loc);
         const base=`latitude=${loc.lat.toFixed(4)}&longitude=${loc.lon.toFixed(4)}&timezone=America%2FCaracas&forecast_days=15`;
         const names={ wn3:'WeatherNext 3', best_match:'Open-Meteo', ecmwf_ifs025:'ECMWF IFS', gfs_seamless:'NOAA GFS' };
         try {
@@ -1131,6 +1362,275 @@
       el('btn-fx').addEventListener('click', (e) => { e.stopPropagation(); state.fxOn = !state.fxOn; el('btn-fx').setAttribute('aria-pressed', String(state.fxOn)); document.body.classList.toggle('reduce-motion', !state.fxOn); save(); });
 
       setInterval(() => { if (state.radarPlaying && el('sheet-dialog').open && SHEETS[state.activeSheetIdx]?.id === 'radar') { state.radarFrame = (state.radarFrame + 1) % 12; const r = el('pop-rad-rng'); if (r) r.value = state.radarFrame; } }, 700);
+
+      // ==================== MATEO · CLIMA BOT (IA GEMINI + GOOGLE SEARCH + CONTEXTO JSON VIVO) ====================
+      const mateoCfg = (() => {
+        try { return JSON.parse(localStorage.getItem('camoruco_mateo_cfg_v1') || '{}'); } catch { return {}; }
+      })();
+      const mateoState = {
+        apiKey: mateoCfg.apiKey || '',
+        proxyUrl: mateoCfg.proxyUrl || '',
+        webSearch: mateoCfg.webSearch ?? true,
+        history: [],
+        busy: false
+      };
+      const saveMateoCfg = () => {
+        try { localStorage.setItem('camoruco_mateo_cfg_v1', JSON.stringify({ apiKey: mateoState.apiKey, proxyUrl: mateoState.proxyUrl, webSearch: mateoState.webSearch })); } catch (_) {}
+      };
+      const escHtml = (s) => String(s || '').replace(/[&<>"']/g, (m) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+      const fmtBotMd = (txt) => escHtml(txt)
+        .replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
+        .replace(/`([^`\n]+)`/g, '<code class="px-1 py-0.5 rounded bg-white/10 text-xs">$1</code>')
+        .replace(/\n/g, '<br/>');
+
+      function updateMateoSpaceStrip() {
+        const sp = state.space;
+        const todayIso = formatISODate(new Date());
+        const bio = getBioInfo(todayIso);
+        if (el('ms-sun')) el('ms-sun').textContent = `${sp.sunrise}–${sp.sunset}`;
+        if (el('ms-kp')) el('ms-kp').textContent = sp.kp != null ? `${sp.kp} (${sp.kpLabel})` : '—';
+        if (el('ms-goes')) el('ms-goes').textContent = sp.flare || '—';
+        if (el('ms-moon')) el('ms-moon').textContent = `${Math.round(bio.illum.fraction * 100)}% ${bio.phaseInfo.name}`;
+        if (el('ms-scales')) el('ms-scales').textContent = `${sp.scaleG}·${sp.scaleS}·${sp.scaleR}`;
+        if (el('mateo-mode-badge')) {
+          const hasRemote = Boolean(mateoState.apiKey || mateoState.proxyUrl);
+          el('mateo-mode-badge').textContent = hasRemote ? (mateoState.webSearch ? 'Gemini 2.5 + Web' : 'Gemini 2.5') : 'Modo Local Vivo';
+        }
+      }
+
+      function buildMateoContextJSON() {
+        const d = state.data, a = state.aqiData, loc = state.location, sp = state.space;
+        const now = new Date();
+        if (!d) return { ubicacion: { nombre: loc.name, fecha_local: formatDMY(now), hora_local_vet: formatTime12hVET(now) }, estado: 'cargando' };
+        const idx = curIdx(d.time);
+        const tC = d.temperature_2m[idx], dw = d.dewpoint_2m[idx], rh = calcRH(tC, dw), wb = calcWetBulb(tC, rh);
+        const w10 = d.wind_speed_10m[idx], wG = d.wind_gusts_10m[idx], w100 = d.wind_speed_100m[idx], wDir = d.wind_direction_10m[idx];
+        const fl = calcFeels(tC, rh, w10), vpd = calcVPD(tC, rh);
+        const press = Math.round(d.pressure_msl[idx] || 1012), visKm = +((d.visibility[idx] || 32000) / 1000).toFixed(1);
+        const cl = Math.round(d.cloud_cover[idx] || 0), rn = +(d.precipitation[idx] || 0).toFixed(1);
+        const hr = Number(d.time[idx].slice(11, 13)), isNight = hr < 6 || hr >= 19;
+        const ghi = Math.round(d.shortwave_radiation[idx] || 0), uv = isNight ? 0 : Math.min(13, Math.round(ghi / 90));
+        let dMax = -99, nMin = 99, r24 = 0;
+        for (let i = idx; i < Math.min(idx + 24, d.time.length); i++) {
+          dMax = Math.max(dMax, d.temperature_2m[i]); nMin = Math.min(nMin, d.temperature_2m[i]); r24 += (d.precipitation[i] || 0);
+        }
+        const ai = a ? Math.min(idx, (a.european_aqi?.length || 1) - 1) : 0;
+        const eaqi = Math.round(a?.european_aqi?.[ai] ?? 25), aI = aqiInfo(eaqi);
+        const todayKey = d.time[idx].slice(0, 10), bio = getBioInfo(todayKey), mTimes = getMoonTimes(todayKey, loc.lat, loc.lon);
+        const days3 = Array.from(state.calDaysMap.entries()).slice(0, 3).map(([k, idxs]) => ({
+          fecha: formatDMY(k),
+          max_c: Math.round(Math.max(...idxs.map((j) => d.temperature_2m[j]))),
+          min_c: Math.round(Math.min(...idxs.map((j) => d.temperature_2m[j]))),
+          lluvia_mm: +(idxs.reduce((s, j) => s + (d.precipitation[j] || 0), 0)).toFixed(1)
+        }));
+        const alertas = [];
+        if (r24 >= 12) alertas.push('Lluvia alta próximas 24h');
+        if (wb >= 27) alertas.push('Bulbo húmedo elevado (estrés térmico)');
+        if (uv >= 8) alertas.push('Índice UV muy alto/extremo');
+        if (sp.kp != null && sp.kp >= 5) alertas.push(`Tormenta geomagnética Kp ${sp.kp}`);
+        if (bio.caution) alertas.push('Cautela lunar (nodo/perigeo)');
+        if (!alertas.length) alertas.push('Estable');
+
+        return {
+          ubicacion: { nombre: loc.name, region: loc.sub, coordenadas: { lat: +loc.lat.toFixed(4), lon: +loc.lon.toFixed(4) }, fecha_local: formatDMY(now), hora_local_vet: formatTime12hVET(now), modelo_activo: el('hero-src')?.textContent || state.source },
+          clima_actual: {
+            condicion: el('hero-cond')?.textContent || state.activeSky,
+            temp_c: +tC.toFixed(1), sensacion_c: +fl.toFixed(1), bulbo_humedo_c: +wb.toFixed(1), punto_rocio_c: +dw.toFixed(1),
+            humedad_pct: rh, vpd_kpa: +vpd.toFixed(2), presion_hpa: press,
+            viento_kmh: +w10.toFixed(1), rafagas_kmh: +wG.toFixed(1), viento_100m_kmh: +w100.toFixed(1),
+            direccion_viento: `${degToCard(wDir)} (${Math.round(wDir)}°)`, beaufort: bftNum(w10),
+            nubosidad_pct: cl, visibilidad_km: visKm, lluvia_actual_mm: rn, lluvia_24h_mm: +r24.toFixed(1),
+            temp_max_24h_c: Math.round(dMax), temp_min_24h_c: Math.round(nMin)
+          },
+          calidad_aire: {
+            us_aqi: aI.us, eaqi, nivel: aI.l,
+            pm2_5: a?.pm2_5?.[ai] ?? null, pm10: a?.pm10?.[ai] ?? null, ozono: a?.ozone?.[ai] ?? null, no2: a?.nitrogen_dioxide?.[ai] ?? null,
+            polen_gramineas: a?.grass_pollen?.[ai] ?? null
+          },
+          sol_y_clima_espacial: {
+            amanecer_12h: sp.sunrise, atardecer_12h: sp.sunset, duracion_dia: sp.daylight,
+            radiacion_solar_wm2: ghi, uv_actual: uv, uv_max_hoy: sp.uvMax,
+            kp_geomagnetico: sp.kp, estado_geomagnetico: sp.kpLabel,
+            escala_noaa_G: sp.scaleG, escala_noaa_S: sp.scaleS, escala_noaa_R: sp.scaleR,
+            llamarada_solar_goes: sp.flare
+          },
+          luna_y_biodinamica: {
+            fase: bio.phaseInfo.name, iluminacion_pct: Math.round(bio.illum.fraction * 100),
+            edad_dias: +(bio.illum.phase * 29.53).toFixed(1), distancia_km: Math.round(bio.illum.dist),
+            salida_luna_12h: mTimes.rise ? formatTime12hVET(mTimes.rise.date) : '—',
+            transito_luna_12h: mTimes.transit ? formatTime12hVET(mTimes.transit.date) : '—',
+            puesta_luna_12h: mTimes.set ? formatTime12hVET(mTimes.set.date) : '—',
+            constelacion_sideral: bio.constellation.name, tipo_dia_thun: bio.constellation.type,
+            trayectoria: bio.ascending ? 'Ascendente' : 'Descendente', cautela_lunar: bio.caution
+          },
+          pronostico_resumen_3d: days3,
+          alertas_activas: alertas
+        };
+      }
+
+      const MATEO_SYSTEM_PROMPT = `Eres Mateo, el asistente inteligente oficial de "Clima Camoruco" (Boconoíto, Portuguesa, Venezuela).
+Tienes 3 capacidades obligatorias en cada respuesta:
+1. PEDAGOGO METEOROLÓGICO Y AMBIENTAL: explica con claridad y cercanía qué significan y cómo interactúan las variables actuales (temperatura, sensación térmica, bulbo húmedo, punto de rocío, humedad, VPD, presión atmosférica, viento/ráfagas, UV, AQI, polen y lluvia).
+2. LECTOR ASTRONÓMICO Y ENERGÉTICO: interpreta los datos del Sol (amanecer, atardecer, radiación W/m², llamaradas GOES-18, escalas NOAA G/S/R e índice geomagnético Kp) y de la Luna (fase, % iluminación, salida/puesta, constelación sideral y biodinámica Maria Thun) junto con los datos de la Tierra.
+3. REDACTOR DE CONSEJOS INTELIGENTES: nunca repitas cifras en seco; cruza clima + Sol + Luna + biodinámica para dar recomendaciones prácticas y accionables (ropa, hidratación, protección UV, actividades al aire libre/campo, bienestar/ritmo circadiano, animales y plantas).
+
+REGLAS ESTRICTAS:
+- Responde siempre en español claro, cercano, estructurado con viñetas breves y negritas útiles.
+- Usa SIEMPRE los números reales del JSON de contexto adjunto (no inventes lecturas).
+- Usa SIEMPRE formato de hora 12h (AM/PM, nunca hora militar 24h) y fechas DD/MM/AAAA.
+- Si dispones de búsqueda web (Google Search), úsala para responder preguntas científicas, astronómicas o de actualidad que complementen los datos de pantalla.`;
+
+      function mateoLocalFallback(q, ctx) {
+        const ql = q.toLowerCase(), c = ctx.clima_actual, s = ctx.sol_y_clima_espacial, l = ctx.luna_y_biodinamica, aq = ctx.calidad_aire;
+        if (!c) return 'Estoy sincronizando los datos en vivo de Camoruco. Intenta de nuevo en unos segundos.';
+        const tipKey = '\n\n💡 *Modo Local Vivo activo:* si quieres respuestas completas con **Gemini 2.5 Flash + Búsqueda Web**, toca **🔑 Gemini** arriba y pega tu API Key gratuita de Google AI Studio ($0.00 USD).';
+        if (ql.includes('espacial') || ql.includes('kp') || ql.includes('goes') || ql.includes('noaa')) {
+          return `🛸 **Clima Espacial en vivo (${ctx.ubicacion.hora_local_vet} VET):**\n• **Índice Geomagnético Kp:** **${s.kp ?? '—'}** (${s.estado_geomagnetico}). Valores menores a 4 indican campo magnético terrestre estable; desde 5 hay tormenta geomagnética.\n• **Rayos X Solares (GOES-18):** clase **${s.llamarada_solar_goes}** y escalas NOAA **${s.escala_noaa_G} · ${s.escala_noaa_S} · ${s.escala_noaa_R}**.\n• **Sol local hoy:** amanece **${s.amanecer_12h}**, atardece **${s.atardecer_12h}** (${s.duracion_dia} de luz) y UV máx. **${s.uv_max_hoy}**.${tipKey}`;
+        }
+        if (ql.includes('sol') || ql.includes('luna') || ql.includes('bio') || ql.includes('siembra') || ql.includes('3r')) {
+          return `☀️🌙 **Sol, Luna y Biodinámica hoy (${ctx.ubicacion.fecha_local}):**\n• **Sol:** salida **${s.amanecer_12h}** · puesta **${s.atardecer_12h}** · radiación actual **${s.radiacion_solar_wm2} W/m²** (UV **${s.uv_actual}**, máx **${s.uv_max_hoy}**) · Kp **${s.kp ?? '—'}** (${s.estado_geomagnetico}).\n• **Luna:** **${l.fase}** (**${l.iluminacion_pct}%** iluminada, edad ${l.edad_dias} d) · sale **${l.salida_luna_12h}** y se oculta **${l.puesta_luna_12h}**.\n• **Bio 3R (Maria Thun):** día de **${l.tipo_dia_thun}** en **${l.constelacion_sideral}** (Luna **${l.trayectoria}**${l.cautela_lunar ? ', ⚠ cautela lunar activa' : ''}). Combina esto con **${c.humedad_pct}%** de humedad y **${c.lluvia_24h_mm} mm** de lluvia prevista hoy.${tipKey}`;
+        }
+        if (ql.includes('salir') || ql.includes('consejo') || ql.includes('ropa')) {
+          const ropa = c.temp_c >= 30 ? 'ropa muy ligera y transpirable de tonos claros' : c.temp_c >= 24 ? 'ropa fresca y cómoda' : 'capa ligera para la brisa';
+          const lluvia = c.lluvia_24h_mm >= 2 ? `Lleva paraguas o impermeable (**${c.lluvia_24h_mm} mm** previstos en 24h).` : 'Baja probabilidad de lluvia en las próximas horas.';
+          const uvMsg = s.uv_actual >= 6 ? `UV alto (**${s.uv_actual}**): usa protector FPS 50+, gorra y lentes.` : `UV actual **${s.uv_actual}** (máximo hoy **${s.uv_max_hoy}** entre 11:00 AM y 3:00 PM).`;
+          return `🧭 **Consejos prácticos para hoy en ${ctx.ubicacion.nombre}:**\n• **Vestimenta:** ${ropa} (${c.temp_c}°C, sensación **${c.sensacion_c}°C**).\n• **Hidratación y confort:** bulbo húmedo en **${c.bulbo_humedo_c}°C** y punto de rocío en **${c.punto_rocio_c}°C** (${c.humedad_pct}% humedad). Mantén agua a mano.\n• **Sol y lluvia:** ${uvMsg} ${lluvia}\n• **Aire:** US AQI **${aq.us_aqi}** (${aq.nivel}) · viento **${c.viento_kmh} km/h** (${c.direccion_viento}).${tipKey}`;
+        }
+        return `📊 **Lectura en vivo de ${ctx.ubicacion.nombre} (${ctx.ubicacion.fecha_local} · ${ctx.ubicacion.hora_local_vet} VET):**\n• **Térmico:** **${c.temp_c}°C** (sensación **${c.sensacion_c}°C**, bulbo húmedo **${c.bulbo_humedo_c}°C**). Máx **${c.temp_max_24h_c}°C** / Mín **${c.temp_min_24h_c}°C**.\n• **Humedad y Presión:** **${c.humedad_pct}%** (rocío **${c.punto_rocio_c}°C**, VPD **${c.vpd_kpa} kPa**) y presión **${c.presion_hpa} hPa** (estabilidad atmosférica).\n• **Viento y Aire:** **${c.viento_kmh} km/h** (ráfagas **${c.rafagas_kmh} km/h**, ${c.direccion_viento}) · AQI **${aq.us_aqi}** (${aq.nivel}).\n• **Sol, Espacio y Luna:** **${s.amanecer_12h}–${s.atardecer_12h}**, Kp **${s.kp ?? '—'}**, GOES **${s.llamarada_solar_goes}**, Luna **${l.fase} (${l.iluminacion_pct}%)** · Bio **${l.tipo_dia_thun}**.${tipKey}`;
+      }
+
+      function appendMateoMsg(role, htmlContent, sources = []) {
+        const box = el('mateo-msgs');
+        const div = document.createElement('div');
+        div.className = role === 'user' ? 'mateo-bubble-user' : 'mateo-bubble-bot';
+        let srcHtml = '';
+        if (sources.length) {
+          srcHtml = `<div class="mt-2.5 pt-2 border-t border-white/10 flex flex-wrap gap-1.5 text-[11px]">` +
+            sources.slice(0, 4).map((u) => `<a href="${escHtml(u.uri)}" target="_blank" rel="noopener" class="glass-sub px-2 py-0.5 txt-accent underline truncate max-w-[200px]">🌐 ${escHtml(u.title || 'Fuente web')}</a>`).join('') + `</div>`;
+        }
+        div.innerHTML = htmlContent + srcHtml;
+        box.appendChild(div);
+        box.scrollTop = box.scrollHeight;
+        return div;
+      }
+
+      function initMateoWelcome() {
+        const box = el('mateo-msgs');
+        if (box.children.length) return;
+        const c = buildMateoContextJSON();
+        const t = c.clima_actual ? `**${c.clima_actual.temp_c}°C**, humedad **${c.clima_actual.humedad_pct}%**, Luna **${c.luna_y_biodinamica.fase} (${c.luna_y_biodinamica.iluminacion_pct}%)** y Kp **${c.sol_y_clima_espacial.kp ?? '—'}**` : 'sincronizando sensores en vivo';
+        appendMateoMsg('bot', fmtBotMd(`¡Hola! Soy **Mateo · Clima Bot** 🤖✨\nYa tengo cargados en tiempo real los datos de **${c.ubicacion.nombre}** (${t}).\n\nPregúntame qué significan los números de hoy, cómo influyen el Sol y la Luna o pídeme consejos prácticos.`));
+      }
+
+      async function askMateo(userText) {
+        const text = (userText || '').trim();
+        if (!text || mateoState.busy) return;
+        mateoState.busy = true;
+        playTick(720);
+        appendMateoMsg('user', escHtml(text));
+        const loader = appendMateoMsg('bot', `<div class="flex items-center gap-2.5"><span class="mateo-dot"></span><span class="mateo-dot"></span><span class="mateo-dot"></span><span class="text-xs txt-muted font-bold">Mateo analiza Camoruco, Sol, Luna y clima espacial…</span></div>`);
+        const ctxJson = buildMateoContextJSON();
+
+        try {
+          if (!mateoState.apiKey && !mateoState.proxyUrl) {
+            await new Promise((r) => setTimeout(r, 420));
+            loader.remove();
+            const reply = mateoLocalFallback(text, ctxJson);
+            appendMateoMsg('bot', fmtBotMd(reply));
+            mateoState.busy = false;
+            return;
+          }
+
+          const endpoint = mateoState.proxyUrl
+            ? mateoState.proxyUrl
+            : `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(mateoState.apiKey)}`;
+
+          const recent = mateoState.history.slice(-6);
+          const turnContent = {
+            role: 'user',
+            parts: [{ text: `[CONTEXTO_EN_VIVO_JSON]\n${JSON.stringify(ctxJson)}\n[/CONTEXTO_EN_VIVO_JSON]\n\nPregunta del usuario: ${text}` }]
+          };
+          const payload = {
+            systemInstruction: { parts: [{ text: MATEO_SYSTEM_PROMPT }] },
+            contents: [...recent, turnContent],
+            generationConfig: { temperature: 0.65, maxOutputTokens: 1024 }
+          };
+          if (mateoState.webSearch) payload.tools = [{ google_search: {} }];
+
+          const ctrl = new AbortController(), tm = setTimeout(() => ctrl.abort(), 25000);
+          const res = await fetch(endpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+            signal: ctrl.signal
+          });
+          clearTimeout(tm);
+          const data = await res.json();
+          loader.remove();
+
+          if (!res.ok) {
+            const msg = data?.error?.message || `Error HTTP ${res.status}`;
+            appendMateoMsg('bot', fmtBotMd(`⚠️ No pude conectar con Gemini (${msg}). Revisa tu clave en **🔑 Gemini**.\n\nMientras tanto, aquí tienes mi lectura local:\n\n${mateoLocalFallback(text, ctxJson)}`));
+            mateoState.busy = false;
+            return;
+          }
+
+          const cand = data?.candidates?.[0];
+          const replyText = (cand?.content?.parts || []).map((p) => p.text || '').join('').trim() || 'No recibí texto de respuesta.';
+          const chunks = cand?.groundingMetadata?.groundingChunks || [];
+          const sources = chunks.map((ch) => ch.web).filter((w) => w && w.uri);
+          mateoState.history.push({ role: 'user', parts: [{ text }] }, { role: 'model', parts: [{ text: replyText }] });
+          appendMateoMsg('bot', fmtBotMd(replyText), sources);
+        } catch (err) {
+          loader.remove();
+          appendMateoMsg('bot', fmtBotMd(`⚠️ Conexión interrumpida (${err.name === 'AbortError' ? 'tiempo agotado' : 'sin red'}). Aquí tienes mi lectura local en vivo:\n\n${mateoLocalFallback(text, ctxJson)}`));
+        } finally {
+          mateoState.busy = false;
+        }
+      }
+
+      // Eventos de Mateo · Clima Bot
+      el('mateo-fab').addEventListener('click', () => {
+        playTick(780);
+        updateMateoSpaceStrip();
+        el('mateo-key-input').value = mateoState.apiKey;
+        el('mateo-proxy-input').value = mateoState.proxyUrl;
+        el('mateo-web-toggle').checked = mateoState.webSearch;
+        initMateoWelcome();
+        el('mateo-dialog').showModal();
+      });
+      el('mateo-close-btn').addEventListener('click', () => el('mateo-dialog').close());
+      el('mateo-cfg-btn').addEventListener('click', () => el('mateo-cfg-panel').classList.toggle('hidden'));
+      el('mateo-key-save').addEventListener('click', () => {
+        mateoState.apiKey = el('mateo-key-input').value.trim();
+        mateoState.proxyUrl = el('mateo-proxy-input').value.trim();
+        mateoState.webSearch = el('mateo-web-toggle').checked;
+        saveMateoCfg();
+        updateMateoSpaceStrip();
+        el('mateo-cfg-panel').classList.add('hidden');
+        appendMateoMsg('bot', fmtBotMd(mateoState.apiKey || mateoState.proxyUrl
+          ? '✅ **¡Conectado a Gemini 2.5 Flash!** Ya puedo analizar tus datos en vivo y consultar la web cuando lo necesites.'
+          : 'ℹ️ Clave vacía: sigo activo en **Modo Local Vivo** con todos los sensores de Camoruco.'));
+      });
+      el('mateo-key-del').addEventListener('click', () => {
+        mateoState.apiKey = ''; mateoState.proxyUrl = '';
+        el('mateo-key-input').value = ''; el('mateo-proxy-input').value = '';
+        saveMateoCfg(); updateMateoSpaceStrip();
+      });
+      el('mateo-clear-btn').addEventListener('click', () => {
+        mateoState.history = [];
+        el('mateo-msgs').innerHTML = '';
+        initMateoWelcome();
+      });
+      el('mateo-chips').querySelectorAll('.mateo-chip').forEach((ch) => {
+        ch.addEventListener('click', () => askMateo(ch.dataset.q));
+      });
+      el('mateo-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const inp = el('mateo-input'), val = inp.value;
+        inp.value = '';
+        askMateo(val);
+      });
 
       document.body.setAttribute('data-theme', state.theme);
       document.body.classList.toggle('reduce-motion', !state.fxOn);
