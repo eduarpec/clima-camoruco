@@ -7,7 +7,10 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Clima Camoruco">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="description" content="Clima Camoruco · Boconoíto, Portuguesa. Centro meteorológico 24/7 en vivo con Google WeatherNext 3, radar, calendario lunar y agricultura biodinámica 3R." />
+  <meta name="color-scheme" content="dark light" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23070b18'/%3E%3Ccircle cx='34' cy='26' r='13' fill='%23fbbf24'/%3E%3Cpath d='M16 46h32a9 9 0 0 0 1-18 12 12 0 0 0-23-3 10 10 0 0 0-10 21z' fill='%2338bdf8'/%3E%3C/svg%3E" />
   <title>Clima Camoruco · Boconoíto, Portuguesa</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
@@ -50,7 +53,11 @@
       position: fixed; inset: 0; width: 100%; height: 100%;
       pointer-events: none; z-index: 0; opacity: 0.62; transition: opacity 0.4s ease;
     }
-    .app-shell { position: relative; z-index: 1; }
+    .app-shell {
+      position: relative; z-index: 1;
+      padding-top: max(0.5rem, env(safe-area-inset-top));
+      padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+    }
 
     .glass {
       background: var(--glass);
@@ -301,7 +308,7 @@
         animSky: saved.animSky ?? true,
         parallax: saved.parallax ?? true,
         thresholds: saved.thresholds ?? true,
-        refreshMin: saved.refreshMin ?? 30,
+        refreshMin: saved.refreshMin ?? 10,
         units: saved.units || { temp: 'c', wind: 'kmh', press: 'hpa', vis: 'km' },
         alerts: saved.alerts || Object.fromEntries(ALERTS_DEF.map((a) => [a.k, a.def])),
         heatMode: 'temp',
@@ -325,7 +332,9 @@
         data: null,
         aqiData: null,
         activeSky: 'sun',
-        diag: { wx: '—', aqi: '—', ms: 0 }
+        lastSync: 0,
+        isFetching: false,
+        diag: { wx: '—', aqi: '—', hist: '—', ms: 0 }
       };
 
       const save = () => {
@@ -517,34 +526,53 @@
 
       async function fetchAQI(loc) {
         try {
-          const c=new AbortController(), tm=setTimeout(()=>c.abort(),4500);
-          const res=await fetch(`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${loc.lat.toFixed(4)}&longitude=${loc.lon.toFixed(4)}&hourly=european_aqi,pm2_5,pm10,ozone,nitrogen_dioxide,sulphur_dioxide,carbon_monoxide,grass_pollen,ragweed_pollen,mugwort_pollen,birch_pollen&timezone=America%2FCaracas&forecast_days=5`,{signal:c.signal});
+          const c=new AbortController(), tm=setTimeout(()=>c.abort(),8000);
+          const res=await fetch(`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${loc.lat.toFixed(4)}&longitude=${loc.lon.toFixed(4)}&hourly=european_aqi,pm2_5,pm10,ozone,nitrogen_dioxide,sulphur_dioxide,carbon_monoxide,grass_pollen,ragweed_pollen,mugwort_pollen,birch_pollen&timezone=America%2FCaracas&forecast_days=5`,{signal:c.signal,cache:'no-store'});
           clearTimeout(tm);
-          if (res.ok) { const j=await res.json(); if (j?.hourly?.european_aqi?.length) { state.aqiData=j.hourly; state.diag.aqi='LIVE'; renderHub(); return; } }
+          if (res.ok) { const j=await res.json(); if (j?.hourly?.european_aqi?.length) { state.aqiData=j.hourly; state.diag.aqi='LIVE'; renderHub(); if(el('sheet-dialog').open&&state.activeSheetIdx>=0) openSheet(state.activeSheetIdx); return; } }
         } catch(_) {}
-        state.aqiData=genSimAQI(120); state.diag.aqi='SIM'; renderHub();
+        if (!state.aqiData) { state.aqiData=genSimAQI(120); state.diag.aqi='SIM'; renderHub(); }
+      }
+
+      function saveLiveCache(loc, data, lbl) {
+        try { localStorage.setItem('camoruco_wx_cache_v1', JSON.stringify({ key:`${loc.lat.toFixed(3)},${loc.lon.toFixed(3)}`, ts:Date.now(), lbl, data })); } catch(_) {}
+      }
+      function loadLiveCache(loc) {
+        try {
+          const c=JSON.parse(localStorage.getItem('camoruco_wx_cache_v1')||'null');
+          if (c && c.key===`${loc.lat.toFixed(3)},${loc.lon.toFixed(3)}` && (Date.now()-c.ts)<21600000 && c.data?.time?.length) return c;
+        } catch(_) {}
+        return null;
       }
 
       async function fetchForecast(loc) {
+        if (state.isFetching) return;
+        state.isFetching = true;
         const t0=performance.now(); el('status-dot').className='w-2.5 h-2.5 rounded-full bg-amber-400 shrink-0'; fetchAQI(loc);
         const base=`latitude=${loc.lat.toFixed(4)}&longitude=${loc.lon.toFixed(4)}&timezone=America%2FCaracas&forecast_days=15`;
         const names={ wn3:'WeatherNext 3', best_match:'Open-Meteo', ecmwf_ifs025:'ECMWF IFS', gfs_seamless:'NOAA GFS' };
-        if (state.source==='wn3') {
-          try {
-            const c=new AbortController(), tm=setTimeout(()=>c.abort(),5000);
-            const res=await fetch(`https://ensemble-api.open-meteo.com/v1/ensemble?${base}&hourly=temperature_2m,temperature_2m_p10,temperature_2m_p90,dewpoint_2m,pressure_msl,precipitation,precipitation_p90,cloud_cover,wind_speed_10m,wind_direction_10m,wind_speed_100m,shortwave_radiation&models=google_weathernext3_ensemble_mean`,{signal:c.signal});
-            clearTimeout(tm);
-            if (res.ok) { const j=await res.json(); if (j?.hourly?.temperature_2m?.length) { state.data=normHourly(j.hourly); state.diag.wx='WN3 LIVE'; state.diag.ms=Math.round(performance.now()-t0); doneWx(true, names.wn3); return; } }
-          } catch(_) {}
-        }
         try {
-          const c=new AbortController(), tm=setTimeout(()=>c.abort(),4500);
-          const mp=state.source==='wn3'||state.source==='best_match'?'':`&models=${state.source}`;
-          const res=await fetch(`https://api.open-meteo.com/v1/forecast?${base}&hourly=temperature_2m,dew_point_2m,pressure_msl,precipitation,cloud_cover,wind_speed_10m,wind_gusts_10m,wind_direction_10m,wind_speed_100m,shortwave_radiation,visibility${mp}`,{signal:c.signal});
-          clearTimeout(tm);
-          if (res.ok) { const j=await res.json(); if (j?.hourly?.temperature_2m?.length) { state.data=normHourly(j.hourly); state.diag.wx='OM LIVE'; state.diag.ms=Math.round(performance.now()-t0); doneWx(true, names[state.source]||'Open-Meteo'); return; } }
-        } catch(_) {}
-        state.data=genSimWx(loc); state.diag.wx='SIM'; state.diag.ms=Math.round(performance.now()-t0); doneWx(false, `${names[state.source]} · Sim`);
+          if (state.source==='wn3') {
+            try {
+              const c=new AbortController(), tm=setTimeout(()=>c.abort(),8000);
+              const res=await fetch(`https://ensemble-api.open-meteo.com/v1/ensemble?${base}&hourly=temperature_2m,temperature_2m_p10,temperature_2m_p90,dewpoint_2m,pressure_msl,precipitation,precipitation_p90,cloud_cover,wind_speed_10m,wind_direction_10m,wind_speed_100m,shortwave_radiation&models=google_weathernext3_ensemble_mean`,{signal:c.signal,cache:'no-store'});
+              clearTimeout(tm);
+              if (res.ok) { const j=await res.json(); if (j?.hourly?.temperature_2m?.length) { state.data=normHourly(j.hourly); state.diag.wx='WN3 LIVE'; state.diag.ms=Math.round(performance.now()-t0); state.lastSync=Date.now(); saveLiveCache(loc,state.data,names.wn3); doneWx(true, names.wn3); return; } }
+            } catch(_) {}
+          }
+          try {
+            const c=new AbortController(), tm=setTimeout(()=>c.abort(),8000);
+            const mp=state.source==='wn3'||state.source==='best_match'?'':`&models=${state.source}`;
+            const res=await fetch(`https://api.open-meteo.com/v1/forecast?${base}&hourly=temperature_2m,dew_point_2m,pressure_msl,precipitation,cloud_cover,wind_speed_10m,wind_gusts_10m,wind_direction_10m,wind_speed_100m,shortwave_radiation,visibility${mp}`,{signal:c.signal,cache:'no-store'});
+            clearTimeout(tm);
+            if (res.ok) { const j=await res.json(); if (j?.hourly?.temperature_2m?.length) { state.data=normHourly(j.hourly); state.diag.wx='OM LIVE'; state.diag.ms=Math.round(performance.now()-t0); state.lastSync=Date.now(); saveLiveCache(loc,state.data,names[state.source]||'Open-Meteo'); doneWx(true, names[state.source]||'Open-Meteo'); return; } }
+          } catch(_) {}
+          const cached = loadLiveCache(loc);
+          if (cached) { state.data=cached.data; state.diag.wx='CACHÉ'; state.diag.ms=Math.round(performance.now()-t0); doneWx(false, `${cached.lbl} · Caché`); return; }
+          state.data=genSimWx(loc); state.diag.wx='SIM'; state.diag.ms=Math.round(performance.now()-t0); doneWx(false, `${names[state.source]} · Sim`);
+        } finally {
+          state.isFetching = false;
+        }
       }
 
       function doneWx(live, lbl) {
@@ -555,6 +583,7 @@
         state.calDaysMap=map;
         if(!state.calSelectedDay||!map.has(state.calSelectedDay)) state.calSelectedDay=Array.from(map.keys())[0];
         renderHub();
+        if (el('sheet-dialog').open && state.activeSheetIdx >= 0) openSheet(state.activeSheetIdx);
       }
 
       // ==================== RENDER DE LA PÁGINA PRINCIPAL (CERO SCROLL) ====================
@@ -610,7 +639,7 @@
           </div>
           <div class="data-badge-3d flex-1 min-w-0 px-2.5 py-1.5 sm:px-3.5 sm:py-2 flex flex-col justify-center items-end text-right tabular-nums" style="border-color:color-mix(in srgb,${sh.col} 62%,rgba(255,255,255,0.24));">
             <span class="data-val-main whitespace-nowrap" style="color:${sh.col};">${lv.v}</span>
-            <span class="data-val-sub text-slate-300/90 mt-1 whitespace-nowrap truncate max-w-full">${lv.s}</span>
+            <span class="data-val-sub txt-muted mt-1 whitespace-nowrap truncate max-w-full">${lv.s}</span>
           </div>`;
           btn.addEventListener('click', () => openSheet(i));
           grid.appendChild(btn);
@@ -999,14 +1028,31 @@
       }
 
       async function fetchHistPopup() {
-        const e=new Date(); e.setDate(e.getDate()-1); const s=new Date(e); s.setDate(s.getDate()-(state.histDays-1));
+        const e=new Date(); e.setDate(e.getDate()-2); const s=new Date(e); s.setDate(s.getDate()-(state.histDays-1));
         const sIso=formatISODate(s), eIso=formatISODate(e), loc=state.location;
         let h=null;
-        try { const c=new AbortController(), tm=setTimeout(()=>c.abort(),4000); const res=await fetch(`https://archive-api.open-meteo.com/v1/archive?latitude=${loc.lat.toFixed(4)}&longitude=${loc.lon.toFixed(4)}&start_date=${sIso}&end_date=${eIso}&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,wind_speed_10m_max,shortwave_radiation_sum&timezone=America%2FCaracas`,{signal:c.signal}); clearTimeout(tm); if(res.ok){ const j=await res.json(); if(j?.daily?.time?.length) h=j.daily; } } catch(_){}
-        if (!h) { h={time:[],temperature_2m_max:[],temperature_2m_min:[],precipitation_sum:[],wind_speed_10m_max:[],shortwave_radiation_sum:[]}; for(let i=0;i<state.histDays;i++){ const d=new Date(s.getTime()+i*DAY_MS); h.time.push(formatISODate(d)); h.temperature_2m_max.push(+(32.5+Math.sin(i*0.6)*1.8).toFixed(1)); h.temperature_2m_min.push(+(23.4+Math.cos(i*0.5)*1.2).toFixed(1)); h.precipitation_sum.push(+(Math.sin(i*1.1)>0?Math.sin(i*1.1)*14:0).toFixed(1)); h.wind_speed_10m_max.push(+(18+Math.abs(Math.sin(i))*9).toFixed(1)); h.shortwave_radiation_sum.push(17.2); } }
+        try {
+          const c=new AbortController(), tm=setTimeout(()=>c.abort(),12000);
+          const res=await fetch(`https://archive-api.open-meteo.com/v1/archive?latitude=${loc.lat.toFixed(4)}&longitude=${loc.lon.toFixed(4)}&start_date=${sIso}&end_date=${eIso}&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,wind_speed_10m_max,shortwave_radiation_sum&timezone=America%2FCaracas`,{signal:c.signal});
+          clearTimeout(tm);
+          if(res.ok){
+            const j=await res.json();
+            if(j?.daily?.time?.length){
+              const raw=j.daily, f={time:[],temperature_2m_max:[],temperature_2m_min:[],precipitation_sum:[],wind_speed_10m_max:[],shortwave_radiation_sum:[]};
+              for(let i=0;i<raw.time.length;i++){
+                if(raw.temperature_2m_max[i]!=null && raw.temperature_2m_min[i]!=null){
+                  f.time.push(raw.time[i]); f.temperature_2m_max.push(raw.temperature_2m_max[i]); f.temperature_2m_min.push(raw.temperature_2m_min[i]);
+                  f.precipitation_sum.push(raw.precipitation_sum[i]??0); f.wind_speed_10m_max.push(raw.wind_speed_10m_max[i]??0); f.shortwave_radiation_sum.push(raw.shortwave_radiation_sum[i]??0);
+                }
+              }
+              if(f.time.length>=2){ h=f; state.diag.hist='ERA5 LIVE'; }
+            }
+          }
+        } catch(_){}
+        if (!h) { state.diag.hist='SIM'; h={time:[],temperature_2m_max:[],temperature_2m_min:[],precipitation_sum:[],wind_speed_10m_max:[],shortwave_radiation_sum:[]}; for(let i=0;i<state.histDays;i++){ const d=new Date(s.getTime()+i*DAY_MS); h.time.push(formatISODate(d)); h.temperature_2m_max.push(+(32.5+Math.sin(i*0.6)*1.8).toFixed(1)); h.temperature_2m_min.push(+(23.4+Math.cos(i*0.5)*1.2).toFixed(1)); h.precipitation_sum.push(+(Math.sin(i*1.1)>0?Math.sin(i*1.1)*14:0).toFixed(1)); h.wind_speed_10m_max.push(+(18+Math.abs(Math.sin(i))*9).toFixed(1)); h.shortwave_radiation_sum.push(17.2); } }
         state.histData=h;
         const rS=h.precipitation_sum.reduce((a,b)=>a+(b||0),0), mx=Math.max(...h.temperature_2m_max), mn=Math.min(...h.temperature_2m_min), mW=Math.max(...h.wind_speed_10m_max);
-        if(el('ph-kpis')) el('ph-kpis').innerHTML=`<div class="glass-sub p-2.5"><span class="txt-muted block">Agua</span><strong class="txt-accent">${rS.toFixed(1)} mm</strong></div><div class="glass-sub p-2.5"><span class="txt-muted block">Máx / Mín</span><strong>${Math.round(fmtT(mx))}°/${Math.round(fmtT(mn))}°</strong></div><div class="glass-sub p-2.5"><span class="txt-muted block">Viento</span><strong>${fmtW(mW).toFixed(0)} ${unitW()}</strong></div><div class="glass-sub p-2.5"><span class="txt-muted block">Rango</span><strong>${formatDM(sIso)}–${formatDM(eIso)}</strong></div>`;
+        if(el('ph-kpis')) el('ph-kpis').innerHTML=`<div class="glass-sub p-2.5"><span class="txt-muted block">Agua (${state.diag.hist==='ERA5 LIVE'?'ERA5':'Sim'})</span><strong class="txt-accent">${rS.toFixed(1)} mm</strong></div><div class="glass-sub p-2.5"><span class="txt-muted block">Máx / Mín</span><strong>${Math.round(fmtT(mx))}°/${Math.round(fmtT(mn))}°</strong></div><div class="glass-sub p-2.5"><span class="txt-muted block">Viento</span><strong>${fmtW(mW).toFixed(0)} ${unitW()}</strong></div><div class="glass-sub p-2.5"><span class="txt-muted block">Rango</span><strong>${formatDM(h.time[0])}–${formatDM(h.time[h.time.length-1])}</strong></div>`;
         const cv=el('pop-h-cv'); if(!cv) return;
         const r=cv.parentElement.getBoundingClientRect(); if(r.width<10) return;
         const dpr=window.devicePixelRatio||1; cv.width=Math.floor(r.width*dpr); cv.height=Math.floor(r.height*dpr);
@@ -1031,29 +1077,50 @@
           b.querySelectorAll('.u-cty').forEach((bt)=>bt.onclick=()=>{ state.location={...STATIONS[bt.dataset.k]}; save(); el('sheet-dialog').close(); fetchForecast(state.location); });
           el('u-gps').onclick=()=>{ if(navigator.geolocation) navigator.geolocation.getCurrentPosition((p)=>{ state.location={name:'Mi GPS',sub:`${p.coords.latitude.toFixed(4)}, ${p.coords.longitude.toFixed(4)}`,lat:p.coords.latitude,lon:p.coords.longitude,baseTemp:28,rainBias:0.9,windBase:11}; save(); el('sheet-dialog').close(); fetchForecast(state.location); }); };
         } else {
-          el('sheet-ico').textContent = '⚙️'; el('sheet-title').textContent = 'Ajustes y Desarrollador Breezy'; el('sheet-sub').textContent = 'Estilos, cielo vivo y modelos';
+          el('sheet-ico').textContent = '⚙️'; el('sheet-title').textContent = 'Ajustes y Desarrollador Breezy'; el('sheet-sub').textContent = 'Estilos, cielo vivo y actualización 24/7';
           const themes=[['auto','Breezy Auto'],['eclipse','Eclipse'],['apple_light','Apple Claro'],['emerald','Esmeralda'],['terracotta','Terracota'],['oled','OLED Negro']];
           const skies=[['auto','Real'],['sun','☀️ Sol'],['rain','🌧️ Lluvia'],['storm','⛈️ Tormenta'],['night','🌌 Noche']];
+          const syncStr = state.lastSync ? formatTime12hVET(new Date(state.lastSync)) + ' VET' : 'Pendiente';
           b.innerHTML=`<div class="font-bold txt-muted">Tema visual</div><div class="grid grid-cols-3 gap-1.5">${themes.map(([id,lb])=>`<button type="button" class="btn-pill u-th py-2 text-xs" data-th="${id}" aria-pressed="${state.theme===id}">${lb}</button>`).join('')}</div>
             <div class="font-bold txt-muted pt-1">Simulador de cielo</div><div class="grid grid-cols-3 gap-1.5">${skies.map(([id,lb])=>`<button type="button" class="btn-pill u-sk py-2 text-xs" data-sk="${id}" aria-pressed="${state.skyOverride===id}">${lb}</button>`).join('')}</div>
-            <div class="glass-sub p-3.5 space-y-2">
+            <div class="glass-sub p-3.5 space-y-2.5">
               <label class="flex justify-between cursor-pointer"><span>Cielo animado</span><input id="u-sky" type="checkbox" ${state.animSky?'checked':''}/></label>
               <label class="flex justify-between cursor-pointer"><span>Parallax / gravedad</span><input id="u-par" type="checkbox" ${state.parallax?'checked':''}/></label>
               <label class="flex justify-between items-center"><span>Modelo</span><select id="u-src" class="glass-sub px-2 py-1 text-xs"><option value="wn3" ${state.source==='wn3'?'selected':''}>WeatherNext 3</option><option value="best_match" ${state.source==='best_match'?'selected':''}>Open-Meteo</option><option value="ecmwf_ifs025" ${state.source==='ecmwf_ifs025'?'selected':''}>ECMWF IFS</option><option value="gfs_seamless" ${state.source==='gfs_seamless'?'selected':''}>NOAA GFS</option></select></label>
+              <label class="flex justify-between items-center"><span>Auto-actualización 24/7</span><select id="u-ref" class="glass-sub px-2 py-1 text-xs"><option value="5" ${state.refreshMin===5?'selected':''}>Cada 5 min</option><option value="10" ${state.refreshMin===10?'selected':''}>Cada 10 min</option><option value="15" ${state.refreshMin===15?'selected':''}>Cada 15 min</option><option value="30" ${state.refreshMin===30?'selected':''}>Cada 30 min</option></select></label>
             </div>
-            <div class="glass-sub p-3 font-mono text-[11px]">WX: ${state.diag.wx} (${state.diag.ms}ms) · AQI: ${state.diag.aqi}</div>`;
+            <div class="glass-sub p-3 font-mono text-[11px] space-y-1">
+              <div>WX: ${state.diag.wx} (${state.diag.ms}ms) · AQI: ${state.diag.aqi} · ERA5: ${state.diag.hist}</div>
+              <div class="txt-muted">Última sync: ${syncStr} · Auto 24/7: cada ${state.refreshMin} min</div>
+            </div>`;
           b.querySelectorAll('.u-th').forEach((bt)=>bt.onclick=()=>{ state.theme=bt.dataset.th; document.body.setAttribute('data-theme',state.theme); save(); openUtilityPopup('dev'); });
           b.querySelectorAll('.u-sk').forEach((bt)=>bt.onclick=()=>{ state.skyOverride=bt.dataset.sk; openUtilityPopup('dev'); });
           el('u-sky').onchange=(e)=>{ state.animSky=e.target.checked; save(); };
           el('u-par').onchange=(e)=>{ state.parallax=e.target.checked; save(); };
           el('u-src').onchange=(e)=>{ state.source=e.target.value; save(); fetchForecast(state.location); };
+          el('u-ref').onchange=(e)=>{ state.refreshMin=Number(e.target.value)||10; save(); startAutoRefresh(); openUtilityPopup('dev'); };
         }
         el('sheet-dialog').showModal();
       }
 
+      // Motor de actualización continua 24/7
+      let autoRefreshTimer = null;
+      function startAutoRefresh() {
+        if (autoRefreshTimer) clearInterval(autoRefreshTimer);
+        const ms = Math.max(5, Number(state.refreshMin) || 10) * 60000;
+        autoRefreshTimer = setInterval(() => {
+          if (navigator.onLine !== false) fetchForecast(state.location);
+        }, ms);
+      }
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && (Date.now() - state.lastSync) > 180000) fetchForecast(state.location);
+      });
+      window.addEventListener('online', () => fetchForecast(state.location));
+
       // Eventos
       buildStoryBars();
       el('summary-hero-box').addEventListener('click', () => openSheet(11));
+      el('summary-hero-box').addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openSheet(11); } });
       el('sheet-close').addEventListener('click', () => { el('sheet-dialog').close(); state.activeSheetIdx = -1; syncStoryBars(); });
       el('sheet-prev').addEventListener('click', () => openSheet(state.activeSheetIdx - 1));
       el('sheet-next').addEventListener('click', () => openSheet(state.activeSheetIdx + 1));
@@ -1069,6 +1136,7 @@
       document.body.classList.toggle('reduce-motion', !state.fxOn);
       el('btn-fx').setAttribute('aria-pressed', String(state.fxOn));
       el('btn-unit').textContent = unitT();
+      startAutoRefresh();
       fetchForecast(state.location);
     })();
   </script>
